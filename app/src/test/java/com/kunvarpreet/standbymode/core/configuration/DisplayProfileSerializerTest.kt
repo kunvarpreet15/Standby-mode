@@ -77,9 +77,10 @@ class DisplayProfileSerializerTest {
         assertNotNull(leftClock.clockAppearance)
         assertEquals(ClockFaceType.RETRO_FLIP, leftClock.clockAppearance?.clockFaceType)
         assertEquals(AccentColorOption.PURPLE, leftClock.clockAppearance?.accentColor)
-        assertTrue(leftClock.clockAppearance!!.use24HourFormat)
-        assertTrue(leftClock.clockAppearance!!.showSeconds)
-        assertFalse(leftClock.clockAppearance!!.showDateCapsule)
+        val appearance = leftClock.clockAppearance!!
+        assertTrue(appearance.use24HourFormat)
+        assertTrue(appearance.showSeconds)
+        assertFalse(appearance.showDateCapsule)
 
         // Verify enabled widgets migrated into stacks
         assertTrue(leftPane.widgets.any { it.widgetType == DuoWidgetType.CALENDAR })

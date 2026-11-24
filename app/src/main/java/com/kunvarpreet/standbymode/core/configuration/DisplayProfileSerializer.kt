@@ -171,12 +171,12 @@ object DisplayProfileSerializer {
      */
     fun migrateFromLegacyPreferences(legacy: UserClockPreferences): DisplayProfile {
         val migratedClockAppearance = ClockAppearanceConfig(
-            clockFaceType = legacy.clockFaceType,
+            clockFaceType = legacy.clockFace,
             accentColor = legacy.accentColor,
             fontFamily = ClockAppearanceConfig.DEFAULT_FONT,
             showSeconds = legacy.showSeconds,
-            showDateCapsule = legacy.showDateCapsule,
-            use24HourFormat = legacy.is24HourFormat
+            showDateCapsule = legacy.showDate,
+            use24HourFormat = legacy.is24Hour
         )
 
         val leftWidgets = mutableListOf<WidgetInstanceConfig>()
