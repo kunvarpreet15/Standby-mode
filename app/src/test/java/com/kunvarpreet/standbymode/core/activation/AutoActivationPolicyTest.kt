@@ -1,7 +1,9 @@
 package com.kunvarpreet.standbymode.core.activation
 
 import android.content.res.Configuration
+import android.os.BatteryManager
 import com.kunvarpreet.standbymode.AppScreen
+import com.kunvarpreet.standbymode.core.battery.BatteryStateParser
 import com.kunvarpreet.standbymode.core.display.DisplaySpace
 import com.kunvarpreet.standbymode.core.display.KeepScreenAwakePolicy
 import org.junit.Assert.assertEquals
@@ -70,10 +72,39 @@ class AutoActivationPolicyTest {
     // --- 2. Automatic Dismissal Rules (Auto-Activated vs Manual Sessions) ---
 
     @Test
+    fun notificationSession_waitsForConfirmedUnplug_inLandscape() {
+        val unknown = BatteryStateParser.parse(intent = null)
+        val pluggedIn = BatteryStateParser.parse(
+            level = 80, scale = 100, status = BatteryManager.BATTERY_STATUS_NOT_CHARGING,
+            plugged = BatteryManager.BATTERY_PLUGGED_USB
+        )
+        val unplugged = BatteryStateParser.parse(
+            level = 80, scale = 100, status = BatteryManager.BATTERY_STATUS_DISCHARGING, plugged = 0
+        )
+
+        val decisions = listOf(unknown, pluggedIn, unplugged).map { battery ->
+            AutoActivationPolicy.shouldDismissAutoSession(
+                LaunchSource.AUTO_ACTIVATED, battery.isPluggedIn, DeviceOrientation.LANDSCAPE
+            )
+        }
+        assertEquals(listOf(false, false, true), decisions)
+        assertFalse(AutoActivationPolicy.shouldDismissAutoSession(
+            LaunchSource.MANUAL, unplugged.isPluggedIn, DeviceOrientation.LANDSCAPE
+        ))
+    }
+
+    @Test
+    fun notificationSession_rotationToPortraitDismissesEvenWhilePowerIsUnknown() {
+        assertTrue(AutoActivationPolicy.shouldDismissAutoSession(
+            LaunchSource.AUTO_ACTIVATED, isPluggedIn = null, orientation = DeviceOrientation.PORTRAIT
+        ))
+    }
+
+    @Test
     fun shouldDismissAutoSession_whenAutoActivated_andUnplugged_returnsTrue() {
         val result = AutoActivationPolicy.shouldDismissAutoSession(
             launchSource = LaunchSource.AUTO_ACTIVATED,
-            isCharging = false,
+            isPluggedIn = false,
             orientation = DeviceOrientation.LANDSCAPE,
             currentScreen = AppScreen.CLOCK
         )
@@ -84,7 +115,7 @@ class AutoActivationPolicyTest {
     fun shouldDismissAutoSession_whenAutoActivated_andRotatedToPortrait_returnsTrue() {
         val result = AutoActivationPolicy.shouldDismissAutoSession(
             launchSource = LaunchSource.AUTO_ACTIVATED,
-            isCharging = true,
+            isPluggedIn = true,
             orientation = DeviceOrientation.PORTRAIT,
             currentScreen = AppScreen.CLOCK
         )
@@ -95,7 +126,7 @@ class AutoActivationPolicyTest {
     fun shouldDismissAutoSession_whenAutoActivated_chargingAndLandscape_returnsFalse() {
         val result = AutoActivationPolicy.shouldDismissAutoSession(
             launchSource = LaunchSource.AUTO_ACTIVATED,
-            isCharging = true,
+            isPluggedIn = true,
             orientation = DeviceOrientation.LANDSCAPE,
             currentScreen = AppScreen.CLOCK
         )
@@ -106,7 +137,7 @@ class AutoActivationPolicyTest {
     fun shouldDismissAutoSession_whenManualLaunch_unplugged_returnsFalse() {
         val result = AutoActivationPolicy.shouldDismissAutoSession(
             launchSource = LaunchSource.MANUAL,
-            isCharging = false,
+            isPluggedIn = false,
             orientation = DeviceOrientation.LANDSCAPE,
             currentScreen = AppScreen.CLOCK
         )
@@ -117,7 +148,7 @@ class AutoActivationPolicyTest {
     fun shouldDismissAutoSession_whenManualLaunch_rotatedToPortrait_returnsFalse() {
         val result = AutoActivationPolicy.shouldDismissAutoSession(
             launchSource = LaunchSource.MANUAL,
-            isCharging = true,
+            isPluggedIn = true,
             orientation = DeviceOrientation.PORTRAIT,
             currentScreen = AppScreen.CLOCK
         )
@@ -128,7 +159,7 @@ class AutoActivationPolicyTest {
     fun shouldDismissAutoSession_whenManualLaunch_unpluggedAndPortrait_returnsFalse() {
         val result = AutoActivationPolicy.shouldDismissAutoSession(
             launchSource = LaunchSource.MANUAL,
-            isCharging = false,
+            isPluggedIn = false,
             orientation = DeviceOrientation.PORTRAIT,
             currentScreen = AppScreen.CLOCK
         )
@@ -140,7 +171,7 @@ class AutoActivationPolicyTest {
         // Even if auto-activated and unplugged/portrait, if user is configuring in Settings, do not abruptly kill
         val resultUnplugged = AutoActivationPolicy.shouldDismissAutoSession(
             launchSource = LaunchSource.AUTO_ACTIVATED,
-            isCharging = false,
+            isPluggedIn = false,
             orientation = DeviceOrientation.LANDSCAPE,
             currentScreen = AppScreen.SETTINGS
         )
@@ -148,7 +179,7 @@ class AutoActivationPolicyTest {
 
         val resultPortrait = AutoActivationPolicy.shouldDismissAutoSession(
             launchSource = LaunchSource.AUTO_ACTIVATED,
-            isCharging = true,
+            isPluggedIn = true,
             orientation = DeviceOrientation.PORTRAIT,
             currentScreen = AppScreen.SETTINGS
         )
@@ -162,7 +193,7 @@ class AutoActivationPolicyTest {
         val next = AutoActivationPolicy.transitionState(
             currentState = StandByActivationState.INACTIVE,
             isAutoActivationEnabled = true,
-            isCharging = true,
+            isPluggedIn = true,
             orientation = DeviceOrientation.LANDSCAPE,
             isAppInForeground = true,
             launchSource = LaunchSource.AUTO_ACTIVATED,
@@ -176,7 +207,7 @@ class AutoActivationPolicyTest {
         val next = AutoActivationPolicy.transitionState(
             currentState = StandByActivationState.ACTIVE_AMBIENT,
             isAutoActivationEnabled = true,
-            isCharging = false,
+            isPluggedIn = false,
             orientation = DeviceOrientation.LANDSCAPE,
             isAppInForeground = true,
             launchSource = LaunchSource.AUTO_ACTIVATED,
@@ -190,7 +221,7 @@ class AutoActivationPolicyTest {
         val next = AutoActivationPolicy.transitionState(
             currentState = StandByActivationState.ACTIVE_AMBIENT,
             isAutoActivationEnabled = true,
-            isCharging = true,
+            isPluggedIn = true,
             orientation = DeviceOrientation.PORTRAIT,
             isAppInForeground = true,
             launchSource = LaunchSource.AUTO_ACTIVATED,
@@ -204,7 +235,7 @@ class AutoActivationPolicyTest {
         val nextUnplugged = AutoActivationPolicy.transitionState(
             currentState = StandByActivationState.ACTIVE_AMBIENT,
             isAutoActivationEnabled = true,
-            isCharging = false,
+            isPluggedIn = false,
             orientation = DeviceOrientation.LANDSCAPE,
             isAppInForeground = true,
             launchSource = LaunchSource.MANUAL,
@@ -215,7 +246,7 @@ class AutoActivationPolicyTest {
         val nextPortrait = AutoActivationPolicy.transitionState(
             currentState = StandByActivationState.ACTIVE_AMBIENT,
             isAutoActivationEnabled = true,
-            isCharging = true,
+            isPluggedIn = true,
             orientation = DeviceOrientation.PORTRAIT,
             isAppInForeground = true,
             launchSource = LaunchSource.MANUAL,
@@ -229,7 +260,7 @@ class AutoActivationPolicyTest {
         val next = AutoActivationPolicy.transitionState(
             currentState = StandByActivationState.INACTIVE,
             isAutoActivationEnabled = true,
-            isCharging = true,
+            isPluggedIn = true,
             orientation = DeviceOrientation.LANDSCAPE,
             isAppInForeground = false,
             launchSource = LaunchSource.AUTO_ACTIVATED,
@@ -243,7 +274,7 @@ class AutoActivationPolicyTest {
         val next = AutoActivationPolicy.transitionState(
             currentState = StandByActivationState.PENDING_BACKGROUND_USER_ACTION,
             isAutoActivationEnabled = true,
-            isCharging = false,
+            isPluggedIn = false,
             orientation = DeviceOrientation.LANDSCAPE,
             isAppInForeground = false,
             launchSource = LaunchSource.AUTO_ACTIVATED,

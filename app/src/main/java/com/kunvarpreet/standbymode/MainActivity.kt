@@ -348,7 +348,8 @@ fun StandByAppShell(
         isActivityForeground = isActivityForeground,
         displaySpace = currentDisplaySpace,
         leftPaneWidget = leftPaneWidget,
-        rightPaneWidget = rightPaneWidget
+        rightPaneWidget = rightPaneWidget,
+        launchSource = launchSource
     )
 
     val batteryState = rememberBatteryState(
@@ -449,13 +450,13 @@ fun StandByAppShell(
     // Automatic dismissal of auto-activated session when unplugged or rotated to portrait
     LaunchedEffect(
         launchSource,
-        batteryState.isCharging,
+        batteryState.isPluggedIn,
         currentOrientation,
         currentScreen
     ) {
         if (AutoActivationPolicy.shouldDismissAutoSession(
                 launchSource = launchSource,
-                isCharging = batteryState.isCharging,
+                isPluggedIn = batteryState.isPluggedIn,
                 orientation = currentOrientation,
                 currentScreen = currentScreen
             )

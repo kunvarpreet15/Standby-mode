@@ -125,7 +125,7 @@ class OnboardingPolicyTest {
         // onboarding must never be abruptly dismissed/closed.
         val suppressedWhenUnplugged = AutoActivationPolicy.shouldDismissAutoSession(
             launchSource = LaunchSource.AUTO_ACTIVATED,
-            isCharging = false,
+            isPluggedIn = false,
             orientation = DeviceOrientation.LANDSCAPE,
             currentScreen = AppScreen.ONBOARDING
         )
@@ -133,7 +133,7 @@ class OnboardingPolicyTest {
 
         val suppressedWhenPortrait = AutoActivationPolicy.shouldDismissAutoSession(
             launchSource = LaunchSource.AUTO_ACTIVATED,
-            isCharging = true,
+            isPluggedIn = true,
             orientation = DeviceOrientation.PORTRAIT,
             currentScreen = AppScreen.ONBOARDING
         )
@@ -147,7 +147,7 @@ class OnboardingPolicyTest {
         val prefsCompleted = UserClockPreferences(isOnboardingCompleted = true)
         val shouldDismissManual = AutoActivationPolicy.shouldDismissAutoSession(
             launchSource = LaunchSource.MANUAL,
-            isCharging = false,
+            isPluggedIn = false,
             orientation = DeviceOrientation.PORTRAIT,
             currentScreen = AppScreen.CLOCK
         )

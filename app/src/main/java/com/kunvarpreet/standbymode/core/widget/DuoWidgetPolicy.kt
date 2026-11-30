@@ -1,6 +1,7 @@
 package com.kunvarpreet.standbymode.core.widget
 
 import com.kunvarpreet.standbymode.AppScreen
+import com.kunvarpreet.standbymode.core.activation.LaunchSource
 import com.kunvarpreet.standbymode.core.display.DisplaySpace
 
 /**
@@ -108,7 +109,8 @@ object DuoWidgetPolicy {
     /**
      * Evaluates whether battery broadcast observation is needed.
      * True if the small battery pill is enabled, keep screen awake is enabled (requiring power status),
-     * auto-activation on charge is enabled, or if either Duo pane is displaying the dedicated battery widget.
+     * auto-activation on charge is enabled, an automatic session needs unplug events,
+     * or either Duo pane is displaying the dedicated battery widget.
      */
     fun isBatteryObservationNeeded(
         showBatteryStatusPref: Boolean,
@@ -118,12 +120,13 @@ object DuoWidgetPolicy {
         isActivityForeground: Boolean,
         displaySpace: DisplaySpace,
         leftPaneWidget: DuoWidgetType,
-        rightPaneWidget: DuoWidgetType
+        rightPaneWidget: DuoWidgetType,
+        launchSource: LaunchSource = LaunchSource.MANUAL
     ): Boolean {
         if (currentScreen != AppScreen.CLOCK || !isActivityForeground) {
             return false
         }
-        if (showBatteryStatusPref || keepScreenAwakePref || autoActivatePref) {
+        if (showBatteryStatusPref || keepScreenAwakePref || autoActivatePref || launchSource == LaunchSource.AUTO_ACTIVATED) {
             return true
         }
         return displaySpace == DisplaySpace.DUO_LAYOUT && (

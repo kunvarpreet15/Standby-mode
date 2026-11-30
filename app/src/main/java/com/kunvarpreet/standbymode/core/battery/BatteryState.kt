@@ -21,11 +21,13 @@ import kotlin.math.roundToInt
  * @param percentage The battery charge level in the range 0..100, or null if unavailable.
  * @param isCharging True if the device is currently charging or full while plugged in.
  * @param isAvailable True if valid battery percentage data could be retrieved.
+ * @param isPluggedIn Whether external power is connected, or null until Android reports it.
  */
 data class BatteryState(
     val percentage: Int? = null,
     val isCharging: Boolean = false,
-    val isAvailable: Boolean = false
+    val isAvailable: Boolean = false,
+    val isPluggedIn: Boolean? = null
 ) {
     val formattedPercentage: String
         get() = if (percentage != null) "$percentage%" else ""
@@ -46,7 +48,7 @@ object BatteryStateParser {
         val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
         val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
         val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-        val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+        val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1)
 
         return parse(level = level, scale = scale, status = status, plugged = plugged)
     }
@@ -57,9 +59,9 @@ object BatteryStateParser {
      * @param level Raw level reported by BatteryManager.EXTRA_LEVEL.
      * @param scale Raw scale reported by BatteryManager.EXTRA_SCALE.
      * @param status Status reported by BatteryManager.EXTRA_STATUS.
-     * @param plugged Plugged state reported by BatteryManager.EXTRA_PLUGGED (0 = unplugged).
+     * @param plugged Power source from BatteryManager.EXTRA_PLUGGED (0 = unplugged, -1 = missing).
      */
-    fun parse(level: Int, scale: Int, status: Int, plugged: Int = 0): BatteryState {
+    fun parse(level: Int, scale: Int, status: Int, plugged: Int = -1): BatteryState {
         val percentage = if (level >= 0 && scale > 0) {
             val raw = ((level.toFloat() / scale.toFloat()) * 100f).roundToInt()
             raw.coerceIn(0, 100)
@@ -67,15 +69,17 @@ object BatteryStateParser {
             null
         }
 
+        val isPluggedIn = if (plugged < 0) null else plugged != 0
         val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                (status == BatteryManager.BATTERY_STATUS_FULL && plugged != 0)
+                (status == BatteryManager.BATTERY_STATUS_FULL && isPluggedIn == true)
 
         val isAvailable = percentage != null
 
         return BatteryState(
             percentage = percentage,
             isCharging = isCharging,
-            isAvailable = isAvailable
+            isAvailable = isAvailable,
+            isPluggedIn = isPluggedIn
         )
     }
 }

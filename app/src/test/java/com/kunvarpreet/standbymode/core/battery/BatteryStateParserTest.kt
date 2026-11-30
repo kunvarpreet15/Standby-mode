@@ -10,6 +10,19 @@ import org.junit.Test
 class BatteryStateParserTest {
 
     @Test
+    fun powerConnection_isIndependentOfBatteryPercentage() {
+        val missingPlug = BatteryStateParser.parse(
+            level = 80, scale = 100, status = BatteryManager.BATTERY_STATUS_UNKNOWN
+        )
+        val unplugged = BatteryStateParser.parse(
+            level = -1, scale = -1, status = BatteryManager.BATTERY_STATUS_UNKNOWN, plugged = 0
+        )
+
+        assertNull(missingPlug.isPluggedIn)
+        assertEquals(false, unplugged.isPluggedIn)
+    }
+
+    @Test
     fun percentageCalculation_validData_computesAccuratePercentage() {
         val state85 = BatteryStateParser.parse(level = 85, scale = 100, status = BatteryManager.BATTERY_STATUS_DISCHARGING)
         assertTrue(state85.isAvailable)

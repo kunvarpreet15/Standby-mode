@@ -92,11 +92,12 @@ object AutoActivationPolicy {
      * 1. Only sessions started via [LaunchSource.AUTO_ACTIVATED] are eligible for automatic dismissal.
      *    Manual user sessions ([LaunchSource.MANUAL]) are NEVER automatically dismissed on unplug or rotation.
      * 2. If the user is currently in [AppScreen.SETTINGS], dismissal is suppressed so active configuration is not interrupted.
-     * 3. An auto-activated session is dismissed if the device is unplugged (!isCharging) OR rotated to portrait.
+     * 3. A confirmed unplug or portrait orientation dismisses an auto-activated session.
+     *    A null power reading leaves a landscape session open.
      */
     fun shouldDismissAutoSession(
         launchSource: LaunchSource,
-        isCharging: Boolean,
+        isPluggedIn: Boolean?,
         orientation: DeviceOrientation,
         currentScreen: AppScreen = AppScreen.CLOCK
     ): Boolean {
@@ -106,7 +107,7 @@ object AutoActivationPolicy {
         if (currentScreen == AppScreen.SETTINGS || currentScreen == AppScreen.ONBOARDING) {
             return false
         }
-        return !isCharging || orientation == DeviceOrientation.PORTRAIT
+        return isPluggedIn == false || orientation == DeviceOrientation.PORTRAIT
     }
 
     /**
@@ -115,7 +116,7 @@ object AutoActivationPolicy {
     fun transitionState(
         currentState: StandByActivationState,
         isAutoActivationEnabled: Boolean,
-        isCharging: Boolean,
+        isPluggedIn: Boolean?,
         orientation: DeviceOrientation,
         isAppInForeground: Boolean,
         launchSource: LaunchSource,
@@ -130,7 +131,7 @@ object AutoActivationPolicy {
         }
 
         if (!isAppInForeground) {
-            return if (isCharging) {
+            return if (isPluggedIn == true) {
                 StandByActivationState.PENDING_BACKGROUND_USER_ACTION
             } else {
                 StandByActivationState.INACTIVE
@@ -139,7 +140,7 @@ object AutoActivationPolicy {
 
         // App is in foreground
         if (launchSource == LaunchSource.AUTO_ACTIVATED) {
-            if (shouldDismissAutoSession(launchSource, isCharging, orientation, currentScreen)) {
+            if (shouldDismissAutoSession(launchSource, isPluggedIn, orientation, currentScreen)) {
                 return StandByActivationState.DISMISSED
             }
             return StandByActivationState.ACTIVE_AMBIENT

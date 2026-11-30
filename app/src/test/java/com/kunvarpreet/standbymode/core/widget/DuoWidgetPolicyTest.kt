@@ -1,6 +1,7 @@
 package com.kunvarpreet.standbymode.core.widget
 
 import com.kunvarpreet.standbymode.AppScreen
+import com.kunvarpreet.standbymode.core.activation.LaunchSource
 import com.kunvarpreet.standbymode.core.display.DisplaySpace
 import com.kunvarpreet.standbymode.core.preferences.ClockFaceType
 import com.kunvarpreet.standbymode.core.preferences.UserClockPreferences
@@ -884,6 +885,26 @@ class DuoWidgetPolicyTest {
                 paneWidget = DuoWidgetType.PHOTO_FRAME
             )
         )
+    }
+
+    @Test
+    fun notificationSession_observesPowerOnlyWhileClockIsInForeground() {
+        fun observesPower(screen: AppScreen, foreground: Boolean) =
+            DuoWidgetPolicy.isBatteryObservationNeeded(
+                showBatteryStatusPref = false,
+                keepScreenAwakePref = false,
+                autoActivatePref = false,
+                currentScreen = screen,
+                isActivityForeground = foreground,
+                displaySpace = DisplaySpace.DUO_LAYOUT,
+                leftPaneWidget = DuoWidgetType.CLOCK,
+                rightPaneWidget = DuoWidgetType.MEDIA,
+                launchSource = LaunchSource.AUTO_ACTIVATED
+            )
+
+        assertTrue(observesPower(AppScreen.CLOCK, foreground = true))
+        assertFalse(observesPower(AppScreen.CLOCK, foreground = false))
+        assertFalse(observesPower(AppScreen.SETTINGS, foreground = true))
     }
 
     @Test
