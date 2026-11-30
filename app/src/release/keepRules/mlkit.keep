@@ -1,0 +1,4 @@
+# ML Kit instantiates its manifest-declared registrars using their public no-argument constructors.
+-keepclassmembers class com.google.mlkit.** implements com.google.firebase.components.ComponentRegistrar {
+    public <init>();
+}

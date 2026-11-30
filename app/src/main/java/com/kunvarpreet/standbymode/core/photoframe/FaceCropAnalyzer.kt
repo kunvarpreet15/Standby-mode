@@ -3,14 +3,17 @@ package com.kunvarpreet.standbymode.core.photoframe
 import android.graphics.Bitmap
 import android.util.Log
 import android.util.LruCache
+import androidx.compose.ui.unit.IntSize
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetector
 import com.google.mlkit.vision.face.FaceDetectorOptions
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * On-device face detection analyzer powered by Google ML Kit.
@@ -20,7 +23,7 @@ object FaceCropAnalyzer {
     private const val TAG = "FaceCropAnalyzer"
     private const val MAX_FACE_CACHE_ENTRIES = 50
 
-    private val faceCache = object : LruCache<String, List<FaceBounds>>(MAX_FACE_CACHE_ENTRIES) {}
+    private val faceCache = LruCache<PhotoCacheKey, List<FaceBounds>>(MAX_FACE_CACHE_ENTRIES)
 
     @Volatile
     private var detectorInstance: FaceDetector? = null
@@ -39,10 +42,10 @@ object FaceCropAnalyzer {
     }
 
     /**
-     * Retrieves cached face bounding boxes for a URI if already analyzed in the current session.
+     * Pixel coordinates can only be reused for a bitmap of the same dimensions.
      */
-    fun getCachedFaces(uriString: String): List<FaceBounds>? {
-        return faceCache.get(uriString)
+    fun getCachedFaces(uriString: String, bitmap: Bitmap): List<FaceBounds>? {
+        return faceCache.get(PhotoCacheKey(uriString, IntSize(bitmap.width, bitmap.height)))
     }
 
     /**
@@ -69,13 +72,14 @@ object FaceCropAnalyzer {
 
     /**
      * Analyzes an already-decoded [Bitmap] to detect face bounding boxes on-device.
-     * Caches results in memory keyed by [uriString] to ensure each image is analyzed at most once.
+     * Caches completed detections for each decoded size.
      */
     suspend fun analyzeFaces(
         uriString: String,
         bitmap: Bitmap
     ): Result<List<FaceBounds>> = withContext(Dispatchers.Default) {
-        val cached = faceCache.get(uriString)
+        val key = PhotoCacheKey(uriString, IntSize(bitmap.width, bitmap.height))
+        val cached = faceCache.get(key)
         if (cached != null) {
             return@withContext Result.success(cached)
         }
@@ -102,15 +106,15 @@ object FaceCropAnalyzer {
                     }
                     .addOnFailureListener { exception ->
                         if (continuation.isActive) {
-                            Log.w(TAG, "ML Kit Face Detection failed for $uriString", exception)
-                            continuation.resume(emptyList())
+                            continuation.resumeWithException(exception)
                         }
                     }
             }
 
-            faceCache.put(uriString, detectedBounds)
+            faceCache.put(key, detectedBounds)
             detectedBounds
         }.onFailure { e ->
+            if (e is CancellationException) throw e
             Log.w(TAG, "Unexpected error analyzing faces for $uriString", e)
         }
     }

@@ -1,5 +1,6 @@
 package com.kunvarpreet.standbymode.core.photoframe
 
+import androidx.compose.ui.unit.IntSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -10,6 +11,22 @@ import org.junit.Test
  * serialization, circular slideshow indexing, and visibility timing policies.
  */
 class PhotoFrameLogicTest {
+
+    @Test
+    fun decodeSize_fillsPaneWithoutStretchingOrUpscaling() {
+        assertEquals(IntSize(720, 540), PhotoFrameLogic.decodeSize(4000, 3000, IntSize(720, 480)))
+        assertEquals(IntSize(300, 200), PhotoFrameLogic.decodeSize(300, 200, IntSize(1080, 1920)))
+    }
+
+    @Test
+    fun decodeSize_limitsBothTotalPixelsAndPanoramaEdges() {
+        val full = PhotoFrameLogic.decodeSize(4000, 3000, IntSize(2400, 1080))
+        assertTrue(full.width > 720)
+        assertTrue(full.width.toLong() * full.height <= 2 * 1024 * 1024)
+        assertEquals(4.0 / 3, full.width.toDouble() / full.height, 0.002)
+        assertEquals(IntSize(4096, 1), PhotoFrameLogic.decodeSize(100_000, 20, IntSize(1920, 1080)))
+        assertEquals(IntSize(1, 4096), PhotoFrameLogic.decodeSize(20, 100_000, IntSize(1080, 1920)))
+    }
 
     @Test
     fun constants_follow_roadmap_specifications() {

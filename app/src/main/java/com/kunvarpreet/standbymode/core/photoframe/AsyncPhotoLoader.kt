@@ -6,8 +6,10 @@ import android.util.Log
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntSize
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -16,17 +18,21 @@ import kotlinx.coroutines.withContext
  */
 object AsyncPhotoLoader {
     private const val TAG = "AsyncPhotoLoader"
-    private const val MAX_CACHE_ENTRIES = 24
     private const val MAX_DECODE_DIMENSION = 1200
 
-    private val memoryCache = object : LruCache<String, DecodedPhoto>(MAX_CACHE_ENTRIES) {}
-
-    fun getCachedPhoto(uriString: String): DecodedPhoto? {
-        return memoryCache.get(uriString)
+    private val cacheBytes = minOf(Runtime.getRuntime().maxMemory() / 8, 32L * 1024 * 1024).toInt()
+    private val memoryCache = object : LruCache<PhotoCacheKey, DecodedPhoto>(cacheBytes) {
+        override fun sizeOf(key: PhotoCacheKey, value: DecodedPhoto) = value.bitmap.allocationByteCount
     }
+    // Crossfades and adjacent panes can request large bitmaps at the same time.
+    private val decodeDispatcher = Dispatchers.IO.limitedParallelism(1)
+    private val defaultSize = IntSize(MAX_DECODE_DIMENSION, MAX_DECODE_DIMENSION)
+
+    fun getCachedPhoto(uriString: String, target: IntSize = defaultSize): DecodedPhoto? =
+        memoryCache.get(PhotoCacheKey(uriString, target))
 
     fun getCachedBitmap(uriString: String): ImageBitmap? {
-        return memoryCache.get(uriString)?.imageBitmap
+        return getCachedPhoto(uriString)?.imageBitmap
     }
 
     fun clearCache() {
@@ -43,30 +49,27 @@ object AsyncPhotoLoader {
         uriString: String,
         targetWidth: Int = MAX_DECODE_DIMENSION,
         targetHeight: Int = MAX_DECODE_DIMENSION
-    ): Result<DecodedPhoto> = withContext(Dispatchers.IO) {
-        val cached = memoryCache.get(uriString)
+    ): Result<DecodedPhoto> = withContext(decodeDispatcher) {
+        val target = if (targetWidth > 0 && targetHeight > 0) IntSize(targetWidth, targetHeight) else defaultSize
+        val key = PhotoCacheKey(uriString, target)
+        val cached = memoryCache.get(key)
         if (cached != null) {
             return@withContext Result.success(cached)
         }
 
-        runCatching {
+        val result = runCatching {
             val uri = uriString.toUri()
             val source = ImageDecoder.createSource(contentResolver, uri)
             val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val origW = info.size.width
-                val origH = info.size.height
-                if (targetWidth > 0 && targetHeight > 0 && (origW > targetWidth || origH > targetHeight)) {
-                    val sample = calculateSampleSize(origW, origH, targetWidth, targetHeight)
-                    if (sample > 1) {
-                        decoder.setTargetSampleSize(sample)
-                    }
-                }
+                val size = PhotoFrameLogic.decodeSize(info.size.width, info.size.height, target)
+                decoder.setTargetSize(size.width, size.height)
             }
-            val imageBitmap = bitmap.asImageBitmap()
-            val decoded = DecodedPhoto(imageBitmap = imageBitmap, bitmap = bitmap)
-            memoryCache.put(uriString, decoded)
-            decoded
+            DecodedPhoto(imageBitmap = bitmap.asImageBitmap(), bitmap = bitmap)
+        }
+        ensureActive()
+        result.onSuccess { photo ->
+            if (photo.bitmap.allocationByteCount <= cacheBytes) memoryCache.put(key, photo)
         }.onFailure { e ->
             Log.w(TAG, "Failed to decode photo from URI: $uriString", e)
         }
@@ -82,17 +85,5 @@ object AsyncPhotoLoader {
         targetHeight: Int = MAX_DECODE_DIMENSION
     ): Result<ImageBitmap> {
         return loadPhoto(contentResolver, uriString, targetWidth, targetHeight).map { it.imageBitmap }
-    }
-
-    private fun calculateSampleSize(origW: Int, origH: Int, targetW: Int, targetH: Int): Int {
-        var sample = 1
-        var currentW = origW
-        var currentH = origH
-        while (currentW / 2 >= targetW && currentH / 2 >= targetH) {
-            currentW /= 2
-            currentH /= 2
-            sample *= 2
-        }
-        return sample
     }
 }

@@ -10,6 +10,7 @@ import android.location.LocationManager
 import android.os.CancellationSignal
 import android.util.Log
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -71,14 +72,6 @@ class WeatherRepository(
     fun startObserving() {
         if (isObserving) return
         isObserving = true
-
-        val cached = cachedForecast
-        val now = System.currentTimeMillis()
-        if (cached != null && WeatherLogic.isCacheFresh(cached.lastUpdatedMillis, now)) {
-            _uiState.value = WeatherUiState.Loaded(cached)
-            return
-        }
-
         refresh()
     }
 
@@ -96,6 +89,7 @@ class WeatherRepository(
      * Triggers a fresh location retrieval and forecast query.
      */
     fun refresh() {
+        if (!isObserving) return
         if (!hasLocationPermission()) {
             _uiState.value = WeatherUiState.PermissionRequired()
             return
@@ -103,7 +97,8 @@ class WeatherRepository(
 
         val cached = cachedForecast
         val now = System.currentTimeMillis()
-        if (cached != null && WeatherLogic.isCacheFresh(cached.lastUpdatedMillis, now) && _uiState.value is WeatherUiState.Loaded) {
+        if (cached != null && WeatherLogic.isCacheFresh(cached.lastUpdatedMillis, now)) {
+            _uiState.value = WeatherUiState.Loaded(cached)
             return
         }
 
@@ -139,6 +134,8 @@ class WeatherRepository(
                     cachedForecast = forecast
                     _uiState.value = WeatherUiState.Loaded(forecast)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: UnknownHostException) {
                 Log.w(tag, "No network connection for weather forecast", e)
                 if (currentRequestId == requestCounter.get()) {
@@ -239,6 +236,8 @@ class WeatherRepository(
                     })
                 }
             } ?: "Local weather"
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(tag, "Geocoder lookup failed, using fallback locality", e)
             "Local weather"

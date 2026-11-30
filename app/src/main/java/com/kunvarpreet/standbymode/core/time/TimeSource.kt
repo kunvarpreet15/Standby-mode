@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -40,7 +41,7 @@ fun timeFlow(
     }
 
     val filter = IntentFilter().apply {
-        addAction(Intent.ACTION_TIME_TICK)
+        if (!showSeconds) addAction(Intent.ACTION_TIME_TICK)
         addAction(Intent.ACTION_TIME_CHANGED)
         addAction(Intent.ACTION_TIMEZONE_CHANGED)
     }
@@ -55,23 +56,18 @@ fun timeFlow(
     // Initial emission on collection
     trySend(Instant.now())
 
-    // Precision boundary-aligned ticker coroutine
-    val tickerJob = launch {
-        while (isActive) {
-            val nowMillis = System.currentTimeMillis()
-            val delayMillis = if (showSeconds) {
-                (1000L - (nowMillis % 1000L)).coerceAtLeast(10L)
-            } else {
-                val millisIntoMinute = nowMillis % 60000L
-                (60000L - millisIntoMinute + 10L).coerceAtLeast(100L)
+    // Android supplies minute ticks. Only clocks displaying seconds need a timer.
+    if (showSeconds) {
+        launch {
+            while (isActive) {
+                val delayMillis = 1000L - System.currentTimeMillis() % 1000L
+                delay(delayMillis.milliseconds)
+                trySend(Instant.now())
             }
-            delay(delayMillis.milliseconds)
-            trySend(Instant.now())
         }
     }
 
     awaitClose {
-        tickerJob.cancel()
         try {
             context.unregisterReceiver(receiver)
         } catch (_: IllegalArgumentException) {
@@ -93,13 +89,15 @@ fun rememberLiveTime(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    return produceState(
-        initialValue = TimeFormatter.format(
-            instant = Instant.now(),
+    val initialTime = remember(showSeconds, is24Hour, zeroPad12Hour) {
+        TimeFormatter.format(
             is24Hour = is24Hour,
             showSeconds = showSeconds,
             zeroPad12Hour = zeroPad12Hour
-        ),
+        )
+    }
+    return produceState(
+        initialValue = initialTime,
         showSeconds,
         is24Hour,
         zeroPad12Hour,

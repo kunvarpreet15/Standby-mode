@@ -22,7 +22,6 @@ android {
         release {
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
     }
@@ -45,6 +44,7 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.core)
@@ -56,10 +56,8 @@ dependencies {
     implementation(libs.mlkit.face.detection)
     implementation(platform(libs.androidx.compose.bom))
 
-    coreLibraryDesugaring(libs.desugar.jdk.libs)
-
-    debugRuntimeOnly(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugRuntimeOnly(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
     testImplementation(libs.json)

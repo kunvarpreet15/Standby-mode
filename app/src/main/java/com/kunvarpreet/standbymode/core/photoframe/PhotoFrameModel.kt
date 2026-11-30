@@ -2,6 +2,9 @@ package com.kunvarpreet.standbymode.core.photoframe
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.IntSize
+
+internal data class PhotoCacheKey(val uri: String, val size: IntSize)
 
 /**
  * Normalized bounding box for a detected face within source image coordinates [0, width] x [0, height].
@@ -48,10 +51,7 @@ sealed interface PhotoItemState {
     data object Loading : PhotoItemState
 
     /** Photo successfully decoded and ready for display with smart crop alignment */
-    data class Success(
-        val decodedPhoto: DecodedPhoto,
-        val cropAlignment: CropAlignment = CropAlignment.Center
-    ) : PhotoItemState {
+    data class Success(val decodedPhoto: DecodedPhoto) : PhotoItemState {
         val bitmap: ImageBitmap get() = decodedPhoto.imageBitmap
     }
 

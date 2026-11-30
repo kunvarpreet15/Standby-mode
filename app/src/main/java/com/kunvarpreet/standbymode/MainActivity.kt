@@ -61,6 +61,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kunvarpreet.standbymode.core.activation.AutoActivationPolicy
 import com.kunvarpreet.standbymode.core.activation.DeviceOrientation
@@ -259,10 +260,6 @@ fun StandByAppShell(
                     isActivityForeground = true
                     isDeviceAdminActive = StandByDeviceAdminManager.isDeviceAdminActive(context)
                     mediaSessionRepository.refreshAccess()
-                    calendarRepository.refresh()
-                    if (weatherRepository.hasLocationPermission() && preferences.showWeatherWidget) {
-                        weatherRepository.refresh()
-                    }
                 }
                 Lifecycle.Event.ON_PAUSE,
                 Lifecycle.Event.ON_STOP,
@@ -520,14 +517,10 @@ fun StandByAppShell(
         rightPaneWidget = rightPaneWidget
     )
 
-    DisposableEffect(shouldObserveCalendar, calendarRepository) {
-        if (shouldObserveCalendar) {
+    if (shouldObserveCalendar) {
+        LifecycleResumeEffect(calendarRepository) {
             calendarRepository.startObserving()
-        } else {
-            calendarRepository.stopObserving()
-        }
-        onDispose {
-            calendarRepository.stopObserving()
+            onPauseOrDispose { calendarRepository.stopObserving() }
         }
     }
 
@@ -542,14 +535,10 @@ fun StandByAppShell(
         rightPaneWidget = rightPaneWidget
     )
 
-    DisposableEffect(shouldObserveWeather, weatherRepository) {
-        if (shouldObserveWeather) {
+    if (shouldObserveWeather) {
+        LifecycleResumeEffect(weatherRepository) {
             weatherRepository.startObserving()
-        } else {
-            weatherRepository.stopObserving()
-        }
-        onDispose {
-            weatherRepository.stopObserving()
+            onPauseOrDispose { weatherRepository.stopObserving() }
         }
     }
 

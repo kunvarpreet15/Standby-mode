@@ -34,19 +34,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kunvarpreet.standbymode.R
 import com.kunvarpreet.standbymode.core.photoframe.AsyncPhotoLoader
-import com.kunvarpreet.standbymode.core.photoframe.CropAlignment
-import com.kunvarpreet.standbymode.core.photoframe.FaceBounds
 import com.kunvarpreet.standbymode.core.photoframe.FaceCropAnalyzer
 import com.kunvarpreet.standbymode.core.photoframe.PhotoFrameLogic
 import com.kunvarpreet.standbymode.core.photoframe.PhotoItemState
@@ -183,71 +181,23 @@ internal fun PhotoItemView(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        val density = LocalDensity.current
-        val containerWidthPx = with(density) { maxWidth.toPx() }
-        val containerHeightPx = with(density) { maxHeight.toPx() }
+        val target = IntSize(constraints.maxWidth, constraints.maxHeight)
+        if (target.width == 0 || target.height == 0) return@BoxWithConstraints
 
-        val cachedPhoto = remember(uriString) { AsyncPhotoLoader.getCachedPhoto(uriString) }
-        val cachedFaces = remember(uriString) { FaceCropAnalyzer.getCachedFaces(uriString) }
-
-        var loadState by remember(uriString) {
-            mutableStateOf(
-                if (cachedPhoto != null) {
-                    val initialAlignment = if (cachedFaces != null) {
-                        SmartCropCalculator.calculateCropAlignment(
-                            imageWidth = cachedPhoto.bitmap.width,
-                            imageHeight = cachedPhoto.bitmap.height,
-                            containerWidth = containerWidthPx,
-                            containerHeight = containerHeightPx,
-                            faces = cachedFaces
-                        )
-                    } else {
-                        CropAlignment.Center
-                    }
-                    PhotoItemState.Success(cachedPhoto, initialAlignment)
-                } else {
-                    PhotoItemState.Loading
-                }
+        var loadState by remember(uriString, target) {
+            val cached = AsyncPhotoLoader.getCachedPhoto(uriString, target)
+            mutableStateOf<PhotoItemState>(
+                if (cached == null) PhotoItemState.Loading else PhotoItemState.Success(cached)
             )
         }
-
-        var detectedFaces by remember(uriString) {
-            mutableStateOf<List<FaceBounds>?>(cachedFaces)
-        }
-
-        // 1. Asynchronously load photo off the main thread
-        LaunchedEffect(uriString) {
-            if (loadState !is PhotoItemState.Success) {
-                val result = AsyncPhotoLoader.loadPhoto(context.contentResolver, uriString)
-                loadState = result.fold(
-                    onSuccess = { decoded ->
-                        val faces = FaceCropAnalyzer.getCachedFaces(uriString)
-                        detectedFaces = faces
-                        val initialAlignment = if (faces != null) {
-                            SmartCropCalculator.calculateCropAlignment(
-                                imageWidth = decoded.bitmap.width,
-                                imageHeight = decoded.bitmap.height,
-                                containerWidth = containerWidthPx,
-                                containerHeight = containerHeightPx,
-                                faces = faces
-                            )
-                        } else {
-                            CropAlignment.Center
-                        }
-                        PhotoItemState.Success(decoded, initialAlignment)
-                    },
+        LaunchedEffect(uriString, target) {
+            if (loadState is PhotoItemState.Loading) {
+                loadState = AsyncPhotoLoader.loadPhoto(
+                    context.contentResolver, uriString, target.width, target.height
+                ).fold(
+                    onSuccess = { PhotoItemState.Success(it) },
                     onFailure = { PhotoItemState.Unavailable(uriString, it.localizedMessage) }
                 )
-            }
-        }
-
-        // 2. Perform on-device face detection only when photo is successfully loaded and not yet analyzed
-        val currentSuccess = loadState as? PhotoItemState.Success
-        LaunchedEffect(uriString, currentSuccess?.decodedPhoto) {
-            val photo = currentSuccess?.decodedPhoto ?: return@LaunchedEffect
-            if (detectedFaces == null) {
-                val faceResult = FaceCropAnalyzer.analyzeFaces(uriString, photo.bitmap)
-                detectedFaces = faceResult.getOrDefault(emptyList())
             }
         }
 
@@ -267,24 +217,23 @@ internal fun PhotoItemView(
                 }
             }
             is PhotoItemState.Success -> {
-                // Dynamically resolve target crop alignment based on detected faces and active container size
-                val targetAlignment = remember(
-                    detectedFaces,
-                    state.decodedPhoto,
-                    containerWidthPx,
-                    containerHeightPx
-                ) {
-                    if (detectedFaces != null) {
-                        SmartCropCalculator.calculateCropAlignment(
-                            imageWidth = state.decodedPhoto.bitmap.width,
-                            imageHeight = state.decodedPhoto.bitmap.height,
-                            containerWidth = containerWidthPx,
-                            containerHeight = containerHeightPx,
-                            faces = detectedFaces
-                        )
-                    } else {
-                        state.cropAlignment
+                val bitmap = state.decodedPhoto.bitmap
+                var faces by remember(uriString, bitmap) {
+                    mutableStateOf(FaceCropAnalyzer.getCachedFaces(uriString, bitmap))
+                }
+                LaunchedEffect(uriString, bitmap) {
+                    if (faces == null) {
+                        faces = FaceCropAnalyzer.analyzeFaces(uriString, bitmap).getOrNull()
                     }
+                }
+                val targetAlignment = remember(faces, bitmap, target) {
+                    SmartCropCalculator.calculateCropAlignment(
+                        imageWidth = bitmap.width,
+                        imageHeight = bitmap.height,
+                        containerWidth = target.width.toFloat(),
+                        containerHeight = target.height.toFloat(),
+                        faces = faces
+                    )
                 }
 
                 // Smoothly glide to smart crop coordinates in 300ms to eliminate jarring jumps or flicker

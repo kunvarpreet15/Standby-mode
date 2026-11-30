@@ -10,6 +10,7 @@ import android.os.Looper
 import android.provider.CalendarContract
 import android.util.Log
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -110,6 +111,7 @@ class CalendarRepository(
      * Triggers a fresh query of the calendar provider.
      */
     fun refresh() {
+        if (!isObserving) return
         if (!hasCalendarPermission()) {
             _uiState.value = CalendarAgendaUiState.PermissionRequired()
             return
@@ -147,6 +149,8 @@ class CalendarRepository(
             } else {
                 CalendarAgendaUiState.Loaded(monthData, nextEvent)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: SecurityException) {
             Log.w(tag, "Calendar permission revoked during query", e)
             _uiState.value = CalendarAgendaUiState.PermissionRequired()

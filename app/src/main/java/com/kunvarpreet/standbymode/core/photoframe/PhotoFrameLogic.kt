@@ -1,5 +1,8 @@
 package com.kunvarpreet.standbymode.core.photoframe
 
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.sqrt
+
 /**
  * Pure policy and validation rules governing photo selection, URI persistence,
  * selection ordering, bounds enforcement, and slideshow timing.
@@ -11,6 +14,18 @@ object PhotoFrameLogic {
 
     /** Configured slideshow advancement interval in milliseconds */
     const val SLIDESHOW_INTERVAL_MILLIS = 15_000L
+
+    private const val MAX_DECODE_PIXELS = 2 * 1024 * 1024
+    private const val MAX_DECODE_EDGE = 4096
+
+    /** Preserve the aspect ratio for center crop, including when the source is a panorama. */
+    internal fun decodeSize(width: Int, height: Int, target: IntSize): IntSize {
+        val fillScale = maxOf(target.width.toDouble() / width, target.height.toDouble() / height)
+        val pixelLimitScale = sqrt(MAX_DECODE_PIXELS.toDouble() / width / height)
+        val edgeLimitScale = MAX_DECODE_EDGE.toDouble() / maxOf(width, height)
+        val scale = minOf(1.0, fillScale, pixelLimitScale, edgeLimitScale)
+        return IntSize((width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1))
+    }
 
     /**
      * Sanitizes an incoming list of URI strings:
