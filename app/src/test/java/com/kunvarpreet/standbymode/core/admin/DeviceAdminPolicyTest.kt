@@ -52,7 +52,8 @@ class DeviceAdminPolicyTest {
             isLockPreferenceEnabled = true,
             launchSource = LaunchSource.AUTO_ACTIVATED,
             isAdminActive = true,
-            hasExecutedLock = false
+            hasExecutedLock = false,
+            isNotificationLockRequest = true
         )
         assertEquals(LockActivationDecision.EXECUTE_LOCK, decision)
     }
@@ -63,7 +64,8 @@ class DeviceAdminPolicyTest {
             isLockPreferenceEnabled = true,
             launchSource = LaunchSource.AUTO_ACTIVATED,
             isAdminActive = false,
-            hasExecutedLock = false
+            hasExecutedLock = false,
+            isNotificationLockRequest = true
         )
         assertEquals(LockActivationDecision.SHOW_ADMIN_SETUP_REQUIRED, decision)
     }
@@ -75,7 +77,8 @@ class DeviceAdminPolicyTest {
             isLockPreferenceEnabled = true,
             launchSource = LaunchSource.AUTO_ACTIVATED,
             isAdminActive = true,
-            hasExecutedLock = false
+            hasExecutedLock = false,
+            isNotificationLockRequest = true
         )
         assertEquals(LockActivationDecision.EXECUTE_LOCK, initialDecision)
 
@@ -84,7 +87,8 @@ class DeviceAdminPolicyTest {
             isLockPreferenceEnabled = true,
             launchSource = LaunchSource.AUTO_ACTIVATED,
             isAdminActive = true,
-            hasExecutedLock = true
+            hasExecutedLock = true,
+            isNotificationLockRequest = false
         )
         assertEquals(LockActivationDecision.PROCEED_WITHOUT_LOCK, ongoingDecision)
 
@@ -93,9 +97,34 @@ class DeviceAdminPolicyTest {
             isLockPreferenceEnabled = true,
             launchSource = LaunchSource.AUTO_ACTIVATED,
             isAdminActive = true,
-            hasExecutedLock = false
+            hasExecutedLock = false,
+            isNotificationLockRequest = true
         )
         assertEquals(LockActivationDecision.EXECUTE_LOCK, newIntentDecision)
+    }
+
+    @Test
+    fun evaluateLockDecision_withoutNotificationLockRequest_neverLocks() {
+        val decision = DeviceAdminPolicy.evaluateLockDecision(
+            isLockPreferenceEnabled = true,
+            launchSource = LaunchSource.AUTO_ACTIVATED,
+            isAdminActive = true,
+            hasExecutedLock = false,
+            isNotificationLockRequest = false
+        )
+        assertEquals(LockActivationDecision.PROCEED_WITHOUT_LOCK, decision)
+    }
+
+    @Test
+    fun evaluateLockDecision_manualLaunchEvenWithRequestFlag_neverLocks() {
+        val decision = DeviceAdminPolicy.evaluateLockDecision(
+            isLockPreferenceEnabled = true,
+            launchSource = LaunchSource.MANUAL,
+            isAdminActive = true,
+            hasExecutedLock = false,
+            isNotificationLockRequest = true
+        )
+        assertEquals(LockActivationDecision.PROCEED_WITHOUT_LOCK, decision)
     }
 
     // --- 2. System Bars / Fullscreen Inset Visibility Tests ---

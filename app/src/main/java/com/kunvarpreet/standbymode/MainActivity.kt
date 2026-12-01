@@ -220,10 +220,7 @@ fun StandByAppShell(
     }
 
     var launchSource by rememberSaveable {
-        val isAuto = activity?.intent?.getBooleanExtra(
-            AutoActivationPolicy.EXTRA_AUTO_ACTIVATED, false
-        ) ?: false
-        mutableStateOf(if (isAuto) LaunchSource.AUTO_ACTIVATED else LaunchSource.MANUAL)
+        mutableStateOf(LaunchSource.MANUAL)
     }
 
     val configuration = LocalConfiguration.current
@@ -251,6 +248,7 @@ fun StandByAppShell(
         mutableStateOf(StandByDeviceAdminManager.isDeviceAdminActive(context))
     }
     var hasExecutedNotificationLock by rememberSaveable { mutableStateOf(false) }
+    var hasPendingNotificationLockRequest by remember { mutableStateOf(false) }
     var showAdminSetupRequiredDialog by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
@@ -362,11 +360,19 @@ fun StandByAppShell(
                 currentScreen = AppScreen.SETTINGS
                 currentIntent.removeExtra(DreamPolicy.EXTRA_TARGET_SCREEN)
             }
-            if (currentIntent?.getBooleanExtra(AutoActivationPolicy.EXTRA_AUTO_ACTIVATED, false) == true) {
+            val lockToken = currentIntent?.getStringExtra(
+                ChargingNotificationManager.EXTRA_NOTIFICATION_LOCK_TOKEN
+            )
+            if (ChargingNotificationManager.consumeNotificationLockToken(lockToken)) {
                 launchSource = LaunchSource.AUTO_ACTIVATED
+                hasPendingNotificationLockRequest = true
                 hasExecutedNotificationLock = false
-                currentIntent.removeExtra(AutoActivationPolicy.EXTRA_AUTO_ACTIVATED)
+                if (currentScreen == AppScreen.SETTINGS && preferences.isOnboardingCompleted) {
+                    currentScreen = AppScreen.CLOCK
+                }
             }
+            currentIntent?.removeExtra(ChargingNotificationManager.EXTRA_NOTIFICATION_LOCK_TOKEN)
+            currentIntent?.removeExtra(AutoActivationPolicy.EXTRA_AUTO_ACTIVATED)
         }
     }
 
@@ -398,21 +404,22 @@ fun StandByAppShell(
     }
 
     // Opt-in Device Admin Lock Evaluation
-    val lockDecision = remember(
+    LaunchedEffect(
+        hasPendingNotificationLockRequest,
         preferences.lockDeviceOnNotificationActivation,
         launchSource,
         isDeviceAdminActive,
         hasExecutedNotificationLock
     ) {
-        DeviceAdminPolicy.evaluateLockDecision(
+        if (!hasPendingNotificationLockRequest) return@LaunchedEffect
+        val lockDecision = DeviceAdminPolicy.evaluateLockDecision(
             isLockPreferenceEnabled = preferences.lockDeviceOnNotificationActivation,
             launchSource = launchSource,
             isAdminActive = isDeviceAdminActive,
-            hasExecutedLock = hasExecutedNotificationLock
+            hasExecutedLock = hasExecutedNotificationLock,
+            isNotificationLockRequest = true
         )
-    }
-
-    LaunchedEffect(lockDecision) {
+        hasPendingNotificationLockRequest = false
         when (lockDecision) {
             LockActivationDecision.EXECUTE_LOCK -> {
                 hasExecutedNotificationLock = true

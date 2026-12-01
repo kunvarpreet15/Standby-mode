@@ -88,4 +88,22 @@ class ChargingNotificationLogicTest {
         assertEquals("charging_notifications_quiet", ChargingNotificationManager.CHANNEL_ID)
         assertEquals("charging_notifications", ChargingNotificationManager.LEGACY_CHANNEL_ID)
     }
+
+    @Test
+    fun notificationLockToken_isSingleUse_andRejectsReplayOrForgery() {
+        ChargingNotificationManager.clearPendingNotificationLockToken()
+
+        val issuedToken = ChargingNotificationManager.issueNotificationLockToken()
+        val unparceledCopy = String(issuedToken.toCharArray())
+        assertTrue("First consume of issued token (even as distinct String instance) must succeed", ChargingNotificationManager.consumeNotificationLockToken(unparceledCopy))
+        assertFalse("Second consume (rotation/resume) must fail", ChargingNotificationManager.consumeNotificationLockToken(issuedToken))
+        assertFalse("Forged token must fail", ChargingNotificationManager.consumeNotificationLockToken("forged-token"))
+        assertFalse("Null or blank token must fail", ChargingNotificationManager.consumeNotificationLockToken(null))
+        assertFalse("Blank token must fail", ChargingNotificationManager.consumeNotificationLockToken(""))
+
+        // Simulate process recreation: a new process has no pending in-memory token
+        val nextToken = ChargingNotificationManager.issueNotificationLockToken()
+        ChargingNotificationManager.clearPendingNotificationLockToken()
+        assertFalse("Recreated process must not replay old token", ChargingNotificationManager.consumeNotificationLockToken(nextToken))
+    }
 }

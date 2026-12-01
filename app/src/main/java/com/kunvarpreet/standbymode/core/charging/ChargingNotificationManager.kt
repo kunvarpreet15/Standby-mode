@@ -11,9 +11,8 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.BatteryManager
 import androidx.core.content.ContextCompat
-import com.kunvarpreet.standbymode.MainActivity
 import com.kunvarpreet.standbymode.R
-import com.kunvarpreet.standbymode.core.activation.AutoActivationPolicy
+import java.util.UUID
 
 /**
  * Pure policy logic determining notification creation and cancellation.
@@ -51,9 +50,47 @@ object ChargingNotificationManager {
     const val CHANNEL_ID = "charging_notifications_quiet"
     const val LEGACY_CHANNEL_ID = "charging_notifications"
     const val NOTIFICATION_ID = 1001
+    private const val NOTIFICATION_REQUEST_CODE = 1001
+    const val EXTRA_NOTIFICATION_LOCK_TOKEN = "com.kunvarpreet.standbymode.extra.NOTIFICATION_LOCK_TOKEN"
 
     @Volatile
     var isAppInForeground: Boolean = false
+
+    @Volatile
+    private var pendingNotificationLockToken: String? = null
+
+    /**
+     * Issues a single-use, in-memory token from the non-exported notification entry path.
+     */
+    @Synchronized
+    fun issueNotificationLockToken(): String {
+        val token = UUID.randomUUID().toString()
+        pendingNotificationLockToken = token
+        return token
+    }
+
+    /**
+     * Atomically consumes [token] if it matches the active notification tap request.
+     * Returns true at most once per notification tap; returns false on rotation, resume,
+     * process recreation, or forged external intents.
+     */
+    @Synchronized
+    fun consumeNotificationLockToken(token: String?): Boolean {
+        if (token.isNullOrBlank()) return false
+        if (pendingNotificationLockToken == token) {
+            pendingNotificationLockToken = null
+            return true
+        }
+        return false
+    }
+
+    /**
+     * Clears any unconsumed notification lock token (used in tests or cleanup).
+     */
+    @Synchronized
+    internal fun clearPendingNotificationLockToken() {
+        pendingNotificationLockToken = null
+    }
 
     /**
      * Creates the dedicated non-disruptive notification channel for charging awareness.
@@ -136,6 +173,27 @@ object ChargingNotificationManager {
     }
 
     /**
+     * Builds the explicit app-private Intent targeting [ChargingNotificationEntryActivity].
+     */
+    fun createNotificationEntryIntent(context: Context): Intent {
+        return Intent(context, ChargingNotificationEntryActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+    }
+
+    /**
+     * Builds an explicit, immutable [PendingIntent] for the charging notification tap.
+     */
+    fun createNotificationPendingIntent(context: Context): PendingIntent {
+        return PendingIntent.getActivity(
+            context,
+            NOTIFICATION_REQUEST_CODE,
+            createNotificationEntryIntent(context),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    /**
      * Posts the StandBy Mode charging notification if permitted.
      */
     fun postChargingNotification(context: Context) {
@@ -147,19 +205,7 @@ object ChargingNotificationManager {
 
         ensureNotificationChannel(context)
 
-        val openAppIntent = Intent(context, MainActivity::class.java).apply {
-            action = Intent.ACTION_MAIN
-            addCategory(Intent.CATEGORY_LAUNCHER)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(AutoActivationPolicy.EXTRA_AUTO_ACTIVATED, true)
-        }
-
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            0,
-            openAppIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val pendingIntent = createNotificationPendingIntent(context)
 
         val notification = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_standby_notification)

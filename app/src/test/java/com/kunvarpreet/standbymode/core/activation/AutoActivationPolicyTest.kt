@@ -6,6 +6,8 @@ import com.kunvarpreet.standbymode.AppScreen
 import com.kunvarpreet.standbymode.core.battery.BatteryStateParser
 import com.kunvarpreet.standbymode.core.display.DisplaySpace
 import com.kunvarpreet.standbymode.core.display.KeepScreenAwakePolicy
+import com.kunvarpreet.standbymode.core.widget.DuoWidgetPolicy
+import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -98,6 +100,112 @@ class AutoActivationPolicyTest {
         assertTrue(AutoActivationPolicy.shouldDismissAutoSession(
             LaunchSource.AUTO_ACTIVATED, isPluggedIn = null, orientation = DeviceOrientation.PORTRAIT
         ))
+    }
+
+    @Test
+    fun notificationSession_unknownToConnectedToUnplugged_observesBatteryWithDisplayOptionsDisabled() {
+        // Even with battery status and keep-screen-awake disabled, auto-activated session must observe battery
+        assertTrue(
+            DuoWidgetPolicy.isBatteryObservationNeeded(
+                showBatteryStatusPref = false,
+                keepScreenAwakePref = false,
+                autoActivatePref = false,
+                currentScreen = AppScreen.CLOCK,
+                isActivityForeground = true,
+                displaySpace = DisplaySpace.FULLSCREEN_CLOCK,
+                leftPaneWidget = DuoWidgetType.CLOCK,
+                rightPaneWidget = DuoWidgetType.MEDIA,
+                launchSource = LaunchSource.AUTO_ACTIVATED
+            )
+        )
+
+        val unknown = BatteryStateParser.parse(intent = null)
+        val connected = BatteryStateParser.parse(
+            level = 55,
+            scale = 100,
+            status = BatteryManager.BATTERY_STATUS_CHARGING,
+            plugged = BatteryManager.BATTERY_PLUGGED_AC
+        )
+        val unplugged = BatteryStateParser.parse(
+            level = 55,
+            scale = 100,
+            status = BatteryManager.BATTERY_STATUS_DISCHARGING,
+            plugged = 0
+        )
+
+        val states = listOf(unknown, connected, unplugged).map { battery ->
+            AutoActivationPolicy.transitionState(
+                currentState = StandByActivationState.ACTIVE_AMBIENT,
+                isAutoActivationEnabled = false,
+                isPluggedIn = battery.isPluggedIn,
+                orientation = DeviceOrientation.LANDSCAPE,
+                isAppInForeground = true,
+                launchSource = LaunchSource.AUTO_ACTIVATED,
+                currentScreen = AppScreen.CLOCK
+            )
+        }
+        assertEquals(
+            listOf(
+                StandByActivationState.ACTIVE_AMBIENT,
+                StandByActivationState.ACTIVE_AMBIENT,
+                StandByActivationState.DISMISSED
+            ),
+            states
+        )
+    }
+
+    @Test
+    fun manualEntry_staysOpenAfterUnplugging_evenWithNotificationsDisabled() {
+        val action = AutoActivationPolicy.evaluateBackgroundChargingAction(
+            isAutoActivationEnabled = false,
+            isChargingNotificationEnabled = false,
+            isAppInForeground = true,
+            canPostNotifications = false
+        )
+        assertEquals(ActivationAction.NONE, action)
+
+        assertFalse(
+            AutoActivationPolicy.shouldDismissAutoSession(
+                launchSource = LaunchSource.MANUAL,
+                isPluggedIn = false,
+                orientation = DeviceOrientation.LANDSCAPE,
+                currentScreen = AppScreen.CLOCK
+            )
+        )
+        assertEquals(
+            StandByActivationState.ACTIVE_AMBIENT,
+            AutoActivationPolicy.transitionState(
+                currentState = StandByActivationState.ACTIVE_AMBIENT,
+                isAutoActivationEnabled = true,
+                isPluggedIn = false,
+                orientation = DeviceOrientation.LANDSCAPE,
+                isAppInForeground = true,
+                launchSource = LaunchSource.MANUAL,
+                currentScreen = AppScreen.CLOCK
+            )
+        )
+    }
+
+    @Test
+    fun settingsAndOnboarding_remainUsableDuringChargingAndRotation() {
+        for (screen in listOf(AppScreen.SETTINGS, AppScreen.ONBOARDING)) {
+            assertFalse(
+                AutoActivationPolicy.shouldDismissAutoSession(
+                    launchSource = LaunchSource.AUTO_ACTIVATED,
+                    isPluggedIn = false,
+                    orientation = DeviceOrientation.PORTRAIT,
+                    currentScreen = screen
+                )
+            )
+            assertFalse(
+                AutoActivationPolicy.shouldDismissAutoSession(
+                    launchSource = LaunchSource.AUTO_ACTIVATED,
+                    isPluggedIn = true,
+                    orientation = DeviceOrientation.PORTRAIT,
+                    currentScreen = screen
+                )
+            )
+        }
     }
 
     @Test

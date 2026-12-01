@@ -25,23 +25,29 @@ object DeviceAdminPolicy {
 
     /**
      * Evaluates whether a device lock or explanation dialog should be triggered
-     * upon app entry / notification tap intent delivery.
+     * upon an actual charging notification tap.
      *
      * Rules:
      * 1. Only auto-activated sessions ([LaunchSource.AUTO_ACTIVATED]) are eligible. Manual sessions are unaffected.
-     * 2. The user preference [isLockPreferenceEnabled] must be true.
-     * 3. A lock request must not have already run for the current notification session ([hasExecutedLock] == false).
-     * 4. If [isAdminActive] is true, returns [LockActivationDecision.EXECUTE_LOCK].
-     * 5. If [isAdminActive] is false, returns [LockActivationDecision.SHOW_ADMIN_SETUP_REQUIRED].
-     * 6. Otherwise returns [LockActivationDecision.PROCEED_WITHOUT_LOCK].
+     * 2. An unconsumed notification tap lock request ([isNotificationLockRequest] == true) is required.
+     * 3. The user preference [isLockPreferenceEnabled] must be true.
+     * 4. A lock request must not have already run for the current notification session ([hasExecutedLock] == false).
+     * 5. If [isAdminActive] is true, returns [LockActivationDecision.EXECUTE_LOCK].
+     * 6. If [isAdminActive] is false, returns [LockActivationDecision.SHOW_ADMIN_SETUP_REQUIRED].
+     * 7. Otherwise returns [LockActivationDecision.PROCEED_WITHOUT_LOCK].
      */
     fun evaluateLockDecision(
         isLockPreferenceEnabled: Boolean,
         launchSource: LaunchSource,
         isAdminActive: Boolean,
-        hasExecutedLock: Boolean
+        hasExecutedLock: Boolean,
+        isNotificationLockRequest: Boolean = false
     ): LockActivationDecision {
-        if (!isLockPreferenceEnabled || launchSource != LaunchSource.AUTO_ACTIVATED || hasExecutedLock) {
+        if (!isLockPreferenceEnabled ||
+            launchSource != LaunchSource.AUTO_ACTIVATED ||
+            !isNotificationLockRequest ||
+            hasExecutedLock
+        ) {
             return LockActivationDecision.PROCEED_WITHOUT_LOCK
         }
         return if (isAdminActive) {
