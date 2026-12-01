@@ -26,6 +26,12 @@ data class PaneConfig(
         return copy(selectedIndex = newIndex.coerceIn(0, widgets.lastIndex))
     }
 
+    fun withWidgets(updated: List<WidgetInstanceConfig>): PaneConfig {
+        val selectedId = activeWidget?.instanceId
+        val index = updated.indexOfFirst { it.instanceId == selectedId }
+        return copy(widgets = updated).withSafeIndex(if (index < 0) selectedIndex else index)
+    }
+
     companion object {
         const val PANE_LEFT = "LEFT_PANE"
         const val PANE_RIGHT = "RIGHT_PANE"

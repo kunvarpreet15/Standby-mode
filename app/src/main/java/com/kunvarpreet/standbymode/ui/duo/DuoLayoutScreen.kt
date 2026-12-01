@@ -31,14 +31,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kunvarpreet.standbymode.core.battery.BatteryState
 import com.kunvarpreet.standbymode.core.calendar.CalendarAgendaUiState
-import com.kunvarpreet.standbymode.core.display.DisplaySpace
+import com.kunvarpreet.standbymode.core.configuration.ClockAppearanceConfig
+import com.kunvarpreet.standbymode.core.configuration.PaneConfig
+import com.kunvarpreet.standbymode.core.configuration.WidgetInstanceConfig
 import com.kunvarpreet.standbymode.core.media.MediaWidgetUiState
 import com.kunvarpreet.standbymode.core.preferences.ClockFaceType
 import com.kunvarpreet.standbymode.core.preferences.ClockThemePalette
 import com.kunvarpreet.standbymode.core.preferences.UserClockPreferences
 import com.kunvarpreet.standbymode.core.time.FormattedTime
+import com.kunvarpreet.standbymode.core.time.TimeFormatter
 import com.kunvarpreet.standbymode.core.weather.WeatherUiState
-import com.kunvarpreet.standbymode.core.widget.DuoWidgetPolicy
 import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
 import com.kunvarpreet.standbymode.ui.battery.BatteryWidgetView
 import com.kunvarpreet.standbymode.ui.calendar.CalendarMiniWidget
@@ -76,10 +78,9 @@ fun DuoLayoutScreen(
     weatherUiState: WeatherUiState = WeatherUiState.Loading,
     isActivityForeground: Boolean = true,
     isDuoLayoutVisible: Boolean = true,
-    leftPaneWidget: DuoWidgetType = DuoWidgetType.CLOCK,
-    rightPaneWidget: DuoWidgetType = if (preferences.showMediaPlayer) DuoWidgetType.MEDIA else DuoWidgetType.BATTERY_STATUS,
-    onLeftPaneWidgetChanged: (DuoWidgetType) -> Unit = {},
-    onRightPaneWidgetChanged: (DuoWidgetType) -> Unit = {},
+    leftPane: PaneConfig = PaneConfig(PaneConfig.PANE_LEFT),
+    rightPane: PaneConfig = PaneConfig(PaneConfig.PANE_RIGHT),
+    onPaneWidgetChanged: (String, String) -> Unit = { _, _ -> },
     onMediaPlayPause: () -> Unit,
     onMediaPrevious: () -> Unit,
     onMediaNext: () -> Unit,
@@ -98,35 +99,7 @@ fun DuoLayoutScreen(
         selectedAccent = preferences.accentColor
     )
 
-    val isLeftPanePhotoFrameActive = DuoWidgetPolicy.isPanePhotoFrameVisible(
-        isPreferenceEnabled = preferences.showPhotoFrame,
-        currentScreen = com.kunvarpreet.standbymode.AppScreen.CLOCK,
-        isActivityForeground = isActivityForeground,
-        displaySpace = if (isDuoLayoutVisible) DisplaySpace.DUO_LAYOUT else DisplaySpace.FULLSCREEN_CLOCK,
-        paneWidget = leftPaneWidget
-    )
-    val isRightPanePhotoFrameActive = DuoWidgetPolicy.isPanePhotoFrameVisible(
-        isPreferenceEnabled = preferences.showPhotoFrame,
-        currentScreen = com.kunvarpreet.standbymode.AppScreen.CLOCK,
-        isActivityForeground = isActivityForeground,
-        displaySpace = if (isDuoLayoutVisible) DisplaySpace.DUO_LAYOUT else DisplaySpace.FULLSCREEN_CLOCK,
-        paneWidget = rightPaneWidget
-    )
-
-    val availableLeftWidgets = DuoWidgetPolicy.getAvailableWidgets(
-        isLeftPane = true,
-        showMediaPlayer = preferences.showMediaPlayer,
-        showCalendarAgenda = preferences.showCalendarAgenda,
-        showWeatherWidget = preferences.showWeatherWidget,
-        showPhotoFrame = preferences.showPhotoFrame
-    )
-    val availableRightWidgets = DuoWidgetPolicy.getAvailableWidgets(
-        isLeftPane = false,
-        showMediaPlayer = preferences.showMediaPlayer,
-        showCalendarAgenda = preferences.showCalendarAgenda,
-        showWeatherWidget = preferences.showWeatherWidget,
-        showPhotoFrame = preferences.showPhotoFrame
-    )
+    val slideshowVisible = isActivityForeground && isDuoLayoutVisible
 
     BoxWithConstraints(
         modifier = modifier
@@ -159,17 +132,16 @@ fun DuoLayoutScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     DuoWidgetStackView(
-                        availableWidgets = availableLeftWidgets,
-                        selectedWidget = leftPaneWidget,
-                        onWidgetSelected = onLeftPaneWidgetChanged,
+                        pane = leftPane,
+                        onWidgetSelected = { onPaneWidgetChanged(leftPane.paneId, it) },
                         paneLabel = "Left pane",
                         accentColor = palette.accentColor,
                         isNightMode = preferences.isNightModeEnabled,
                         indicatorAlignment = Alignment.CenterEnd,
                         modifier = Modifier.fillMaxSize()
-                    ) { widgetType ->
+                    ) { widget ->
                         DuoWidgetRenderer(
-                            widgetType = widgetType,
+                            widget = widget,
                             preferences = preferences,
                             formattedTime = formattedTime,
                             batteryState = batteryState,
@@ -177,7 +149,7 @@ fun DuoLayoutScreen(
                             mediaWidgetUiState = mediaWidgetUiState,
                             calendarUiState = calendarUiState,
                             weatherUiState = weatherUiState,
-                            isSlideshowActive = isLeftPanePhotoFrameActive && widgetType == DuoWidgetType.PHOTO_FRAME,
+                            isSlideshowActive = slideshowVisible && widget.instanceId == leftPane.activeWidget?.instanceId,
                             onMediaPlayPause = onMediaPlayPause,
                             onMediaPrevious = onMediaPrevious,
                             onMediaNext = onMediaNext,
@@ -211,17 +183,16 @@ fun DuoLayoutScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     DuoWidgetStackView(
-                        availableWidgets = availableRightWidgets,
-                        selectedWidget = rightPaneWidget,
-                        onWidgetSelected = onRightPaneWidgetChanged,
+                        pane = rightPane,
+                        onWidgetSelected = { onPaneWidgetChanged(rightPane.paneId, it) },
                         paneLabel = "Right pane",
                         accentColor = palette.accentColor,
                         isNightMode = preferences.isNightModeEnabled,
                         indicatorAlignment = Alignment.CenterEnd,
                         modifier = Modifier.fillMaxSize()
-                    ) { widgetType ->
+                    ) { widget ->
                         DuoWidgetRenderer(
-                            widgetType = widgetType,
+                            widget = widget,
                             preferences = preferences,
                             formattedTime = formattedTime,
                             batteryState = batteryState,
@@ -229,7 +200,7 @@ fun DuoLayoutScreen(
                             mediaWidgetUiState = mediaWidgetUiState,
                             calendarUiState = calendarUiState,
                             weatherUiState = weatherUiState,
-                            isSlideshowActive = isRightPanePhotoFrameActive && widgetType == DuoWidgetType.PHOTO_FRAME,
+                            isSlideshowActive = slideshowVisible && widget.instanceId == rightPane.activeWidget?.instanceId,
                             onMediaPlayPause = onMediaPlayPause,
                             onMediaPrevious = onMediaPrevious,
                             onMediaNext = onMediaNext,
@@ -264,17 +235,16 @@ fun DuoLayoutScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     DuoWidgetStackView(
-                        availableWidgets = availableLeftWidgets,
-                        selectedWidget = leftPaneWidget,
-                        onWidgetSelected = onLeftPaneWidgetChanged,
+                        pane = leftPane,
+                        onWidgetSelected = { onPaneWidgetChanged(leftPane.paneId, it) },
                         paneLabel = "Top pane",
                         accentColor = palette.accentColor,
                         isNightMode = preferences.isNightModeEnabled,
                         indicatorAlignment = Alignment.CenterEnd,
                         modifier = Modifier.fillMaxSize()
-                    ) { widgetType ->
+                    ) { widget ->
                         DuoWidgetRenderer(
-                            widgetType = widgetType,
+                            widget = widget,
                             preferences = preferences,
                             formattedTime = formattedTime,
                             batteryState = batteryState,
@@ -282,7 +252,7 @@ fun DuoLayoutScreen(
                             mediaWidgetUiState = mediaWidgetUiState,
                             calendarUiState = calendarUiState,
                             weatherUiState = weatherUiState,
-                            isSlideshowActive = isLeftPanePhotoFrameActive && widgetType == DuoWidgetType.PHOTO_FRAME,
+                            isSlideshowActive = slideshowVisible && widget.instanceId == leftPane.activeWidget?.instanceId,
                             onMediaPlayPause = onMediaPlayPause,
                             onMediaPrevious = onMediaPrevious,
                             onMediaNext = onMediaNext,
@@ -316,17 +286,16 @@ fun DuoLayoutScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     DuoWidgetStackView(
-                        availableWidgets = availableRightWidgets,
-                        selectedWidget = rightPaneWidget,
-                        onWidgetSelected = onRightPaneWidgetChanged,
+                        pane = rightPane,
+                        onWidgetSelected = { onPaneWidgetChanged(rightPane.paneId, it) },
                         paneLabel = "Bottom pane",
                         accentColor = palette.accentColor,
                         isNightMode = preferences.isNightModeEnabled,
                         indicatorAlignment = Alignment.CenterEnd,
                         modifier = Modifier.fillMaxSize()
-                    ) { widgetType ->
+                    ) { widget ->
                         DuoWidgetRenderer(
-                            widgetType = widgetType,
+                            widget = widget,
                             preferences = preferences,
                             formattedTime = formattedTime,
                             batteryState = batteryState,
@@ -334,7 +303,7 @@ fun DuoLayoutScreen(
                             mediaWidgetUiState = mediaWidgetUiState,
                             calendarUiState = calendarUiState,
                             weatherUiState = weatherUiState,
-                            isSlideshowActive = isRightPanePhotoFrameActive && widgetType == DuoWidgetType.PHOTO_FRAME,
+                            isSlideshowActive = slideshowVisible && widget.instanceId == rightPane.activeWidget?.instanceId,
                             onMediaPlayPause = onMediaPlayPause,
                             onMediaPrevious = onMediaPrevious,
                             onMediaNext = onMediaNext,
@@ -362,7 +331,7 @@ fun DuoLayoutScreen(
 @Composable
 fun DuoWidgetRenderer(
     modifier: Modifier = Modifier,
-    widgetType: DuoWidgetType,
+    widget: WidgetInstanceConfig,
     preferences: UserClockPreferences,
     formattedTime: FormattedTime,
     batteryState: BatteryState,
@@ -384,13 +353,15 @@ fun DuoWidgetRenderer(
     onOpenFullscreenPhotoFrame: (() -> Unit)? = null,
     onOpenSettings: () -> Unit
 ) {
-    when (widgetType) {
+    when (widget.widgetType) {
         DuoWidgetType.CLOCK -> {
+            val appearance = widget.clockAppearance ?: ClockAppearanceConfig()
             DuoClockPane(
-                preferences = preferences,
-                formattedTime = formattedTime,
+                preferences = appearance.applyTo(preferences),
+                formattedTime = TimeFormatter.format(formattedTime.timestamp,
+                    is24Hour = appearance.use24HourFormat, showSeconds = appearance.showSeconds),
                 batteryState = batteryState,
-                palette = palette,
+                palette = ClockThemePalette.resolve(preferences.isNightModeEnabled, appearance.accentColor),
                 modifier = modifier
             )
         }
@@ -404,7 +375,7 @@ fun DuoWidgetRenderer(
         }
         DuoWidgetType.MEDIA -> {
             DuoSecondaryPane(
-                preferences = preferences,
+                preferences = preferences.copy(showMediaPlayer = true),
                 palette = palette,
                 mediaWidgetUiState = mediaWidgetUiState,
                 onMediaPlayPause = onMediaPlayPause,

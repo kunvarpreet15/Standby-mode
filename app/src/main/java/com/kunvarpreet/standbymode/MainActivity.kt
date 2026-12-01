@@ -32,6 +32,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -75,6 +76,9 @@ import com.kunvarpreet.standbymode.core.burnin.BurnInProtectionPolicy
 import com.kunvarpreet.standbymode.core.calendar.CalendarAgendaUiState
 import com.kunvarpreet.standbymode.core.calendar.CalendarRepository
 import com.kunvarpreet.standbymode.core.charging.ChargingNotificationManager
+import com.kunvarpreet.standbymode.core.configuration.ClockAppearanceConfig
+import com.kunvarpreet.standbymode.core.configuration.DisplayProfileRepository
+import com.kunvarpreet.standbymode.core.configuration.PaneConfig
 import com.kunvarpreet.standbymode.core.display.DisplaySpace
 import com.kunvarpreet.standbymode.core.display.KeepScreenAwakePolicy
 import com.kunvarpreet.standbymode.core.dream.DreamPolicy
@@ -178,11 +182,14 @@ fun StandByAppShell(
     incomingIntent: Intent? = null
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val profileRepository = remember(context) { DisplayProfileRepository(context.applicationContext) }
+    val loadedProfile by profileRepository.profileFlow.collectAsState(initial = null)
     val preferencesNullable by repository.preferencesFlow.collectAsState(
         initial = null
     )
 
-    if (preferencesNullable == null) {
+    if (preferencesNullable == null || loadedProfile == null) {
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -192,7 +199,6 @@ fun StandByAppShell(
     }
     val preferences = preferencesNullable!!
 
-    val context = LocalContext.current
     val activity = remember(context) {
         generateSequence(context) { (it as? ContextWrapper)?.baseContext }
             .filterIsInstance<Activity>()
@@ -279,57 +285,21 @@ fun StandByAppShell(
         }
     }
 
-    val defaultLeft = remember {
-        DuoWidgetPolicy.getDefaultWidget(
-            isLeftPane = true,
-            showMediaPlayer = preferences.showMediaPlayer,
-            showCalendarAgenda = preferences.showCalendarAgenda,
-            showWeatherWidget = preferences.showWeatherWidget,
-            showPhotoFrame = preferences.showPhotoFrame
-        )
-    }
-    val defaultRight = remember {
-        DuoWidgetPolicy.getDefaultWidget(
-            isLeftPane = false,
-            showMediaPlayer = preferences.showMediaPlayer,
-            showCalendarAgenda = preferences.showCalendarAgenda,
-            showWeatherWidget = preferences.showWeatherWidget,
-            showPhotoFrame = preferences.showPhotoFrame
-        )
-    }
+    val profile = loadedProfile!!
+    val leftPane = profile.getPane(PaneConfig.PANE_LEFT) ?: PaneConfig(PaneConfig.PANE_LEFT)
+    val rightPane = profile.getPane(PaneConfig.PANE_RIGHT) ?: PaneConfig(PaneConfig.PANE_RIGHT)
+    val leftPaneWidget = leftPane.activeWidget?.widgetType ?: DuoWidgetType.CLOCK
+    val rightPaneWidget = rightPane.activeWidget?.widgetType ?: DuoWidgetType.CLOCK
 
-    var leftPaneWidget by rememberSaveable { mutableStateOf(defaultLeft) }
-    var rightPaneWidget by rememberSaveable { mutableStateOf(defaultRight) }
-
-    // Reconcile selections if preferences change (e.g. Media, Calendar, Weather, or Photo Frame toggled in Settings)
-    val availableLeft = DuoWidgetPolicy.getAvailableWidgets(
-        isLeftPane = true,
-        showMediaPlayer = preferences.showMediaPlayer,
-        showCalendarAgenda = preferences.showCalendarAgenda,
-        showWeatherWidget = preferences.showWeatherWidget,
-        showPhotoFrame = preferences.showPhotoFrame
-    )
-    val availableRight = DuoWidgetPolicy.getAvailableWidgets(
-        isLeftPane = false,
-        showMediaPlayer = preferences.showMediaPlayer,
-        showCalendarAgenda = preferences.showCalendarAgenda,
-        showWeatherWidget = preferences.showWeatherWidget,
-        showPhotoFrame = preferences.showPhotoFrame
-    )
-
-    val reconciledLeft = DuoWidgetPolicy.resolveValidSelection(leftPaneWidget, availableLeft, defaultLeft)
-    if (reconciledLeft != leftPaneWidget) {
-        leftPaneWidget = reconciledLeft
-    }
-
-    val reconciledRight = DuoWidgetPolicy.resolveValidSelection(rightPaneWidget, availableRight, defaultRight)
-    if (reconciledRight != rightPaneWidget) {
-        rightPaneWidget = reconciledRight
-    }
+    val duoNeedsSeconds = currentScreen == AppScreen.CLOCK && pagerState.currentPage == DisplaySpace.DUO_LAYOUT.pageIndex &&
+        listOf(leftPane, rightPane).any {
+            val appearance = it.activeWidget?.clockAppearance
+            appearance?.showSeconds == true && appearance.clockFaceType != ClockFaceType.RETRO_FLIP
+        }
 
     // Live time engine is shared across screens without duplicating tickers
     val formattedTime by rememberLiveTime(
-        showSeconds = preferences.showSeconds && preferences.clockFace != ClockFaceType.RETRO_FLIP,
+        showSeconds = duoNeedsSeconds || (preferences.showSeconds && preferences.clockFace != ClockFaceType.RETRO_FLIP),
         is24Hour = preferences.is24Hour
     )
 
@@ -380,9 +350,14 @@ fun StandByAppShell(
     val insetsController = remember(window) {
         window?.let { WindowCompat.getInsetsController(it, it.decorView) }
     }
-    val shouldHideSystemBars = remember(launchSource, currentScreen) {
-        DeviceAdminPolicy.shouldHideSystemBars(launchSource, currentScreen)
-    }
+    val foregroundAutoActivation = isActivityForeground && AutoActivationPolicy.canAutoActivate(
+        isAutoActivationEnabled = preferences.autoActivateOnChargeAndLandscape,
+        isCharging = batteryState.isPluggedIn == true,
+        orientation = currentOrientation
+    )
+    val shouldHideSystemBars = DeviceAdminPolicy.shouldHideSystemBars(
+        launchSource, currentScreen, foregroundAutoActivation
+    )
 
     LaunchedEffect(shouldHideSystemBars, insetsController) {
         if (insetsController != null) {
@@ -433,24 +408,6 @@ fun StandByAppShell(
         }
     }
 
-    // Auto-activation when device is charging and in landscape while app is in foreground
-    LaunchedEffect(
-        preferences.autoActivateOnChargeAndLandscape,
-        batteryState.isCharging,
-        currentOrientation
-    ) {
-        if (AutoActivationPolicy.canAutoActivate(
-                isAutoActivationEnabled = preferences.autoActivateOnChargeAndLandscape,
-                isCharging = batteryState.isCharging,
-                orientation = currentOrientation
-            )
-        ) {
-            if (currentScreen != AppScreen.SETTINGS && currentScreen != AppScreen.ONBOARDING) {
-                currentScreen = AppScreen.CLOCK
-            }
-        }
-    }
-
     // Automatic dismissal of auto-activated session when unplugged or rotated to portrait
     LaunchedEffect(
         launchSource,
@@ -494,7 +451,7 @@ fun StandByAppShell(
     }
 
     val shouldObserveMedia = DuoWidgetPolicy.isMediaVisible(
-        isPreferenceEnabled = preferences.showMediaPlayer,
+        isPreferenceEnabled = currentDisplaySpace == DisplaySpace.DUO_LAYOUT || preferences.showMediaPlayer,
         currentScreen = currentScreen,
         isActivityForeground = isActivityForeground,
         displaySpace = currentDisplaySpace,
@@ -516,7 +473,7 @@ fun StandByAppShell(
     val mediaWidgetUiState by mediaSessionRepository.uiStateFlow.collectAsState()
 
     val shouldObserveCalendar = DuoWidgetPolicy.isCalendarVisible(
-        isPreferenceEnabled = preferences.showCalendarAgenda,
+        isPreferenceEnabled = true,
         currentScreen = currentScreen,
         isActivityForeground = isActivityForeground,
         displaySpace = currentDisplaySpace,
@@ -534,7 +491,7 @@ fun StandByAppShell(
     val calendarUiState by calendarRepository.uiState.collectAsState()
 
     val shouldObserveWeather = DuoWidgetPolicy.isWeatherVisible(
-        isPreferenceEnabled = preferences.showWeatherWidget,
+        isPreferenceEnabled = true,
         currentScreen = currentScreen,
         isActivityForeground = isActivityForeground,
         displaySpace = currentDisplaySpace,
@@ -685,10 +642,11 @@ fun StandByAppShell(
                 weatherUiState = weatherUiState,
                 pagerState = pagerState,
                 isActivityForeground = isActivityForeground,
-                leftPaneWidget = leftPaneWidget,
-                rightPaneWidget = rightPaneWidget,
-                onLeftPaneWidgetChanged = { leftPaneWidget = it },
-                onRightPaneWidgetChanged = { rightPaneWidget = it },
+                leftPane = leftPane,
+                rightPane = rightPane,
+                onPaneWidgetChanged = { paneId, instanceId ->
+                    coroutineScope.launch { profileRepository.selectWidget(paneId, instanceId) }
+                },
                 onMediaPlayPause = { mediaSessionRepository.playPause() },
                 onMediaPrevious = { mediaSessionRepository.skipToPrevious() },
                 onMediaNext = { mediaSessionRepository.skipToNext() },
@@ -712,23 +670,53 @@ fun StandByAppShell(
             BackHandler {
                 currentScreen = AppScreen.CLOCK
             }
+            var targetId by rememberSaveable { mutableStateOf(PaneConfig.PANE_FULLSCREEN) }
+            val clockPanes = listOf(leftPane, rightPane).filter { it.activeWidget?.widgetType == DuoWidgetType.CLOCK }
+            val target = clockPanes.firstOrNull { it.paneId == targetId }
+            val instance = target?.activeWidget
+            val editorPreferences = instance?.clockAppearance?.applyTo(preferences) ?: preferences
+            val previewTime by rememberLiveTime(editorPreferences.showSeconds, editorPreferences.is24Hour)
+
+            fun editClock(global: suspend () -> Unit, change: (ClockAppearanceConfig) -> ClockAppearanceConfig) {
+                coroutineScope.launch {
+                    if (target != null && instance != null) {
+                        profileRepository.updateWidgetClockAppearance(target.paneId, instance.instanceId, change)
+                    } else {
+                        global()
+                    }
+                }
+            }
+
             SettingsScreen(
-                preferences = preferences,
-                formattedTime = formattedTime,
+                clockTargetSelector = {
+                    if (clockPanes.isNotEmpty()) {
+                        Text("Clock to edit")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = target == null, onClick = { targetId = PaneConfig.PANE_FULLSCREEN },
+                                label = { Text("Fullscreen") })
+                            for (pane in clockPanes) {
+                                FilterChip(selected = target == pane, onClick = { targetId = pane.paneId },
+                                    label = { Text(if (pane.paneId == PaneConfig.PANE_LEFT) "Pane 1" else "Pane 2") })
+                            }
+                        }
+                    }
+                },
+                preferences = editorPreferences,
+                formattedTime = previewTime,
                 onClockFaceChanged = { face ->
-                    coroutineScope.launch { repository.updateClockFace(face) }
+                    editClock({ repository.updateClockFace(face) }) { it.copy(clockFaceType = face) }
                 },
-                on24HourChanged = { is24Hour ->
-                    coroutineScope.launch { repository.update24Hour(is24Hour) }
+                on24HourChanged = { enabled ->
+                    editClock({ repository.update24Hour(enabled) }) { it.copy(use24HourFormat = enabled) }
                 },
-                onShowSecondsChanged = { showSeconds ->
-                    coroutineScope.launch { repository.updateShowSeconds(showSeconds) }
+                onShowSecondsChanged = { enabled ->
+                    editClock({ repository.updateShowSeconds(enabled) }) { it.copy(showSeconds = enabled) }
                 },
-                onShowDateChanged = { showDate ->
-                    coroutineScope.launch { repository.updateShowDate(showDate) }
+                onShowDateChanged = { enabled ->
+                    editClock({ repository.updateShowDate(enabled) }) { it.copy(showDateCapsule = enabled) }
                 },
-                onAccentColorChanged = { colorOption ->
-                    coroutineScope.launch { repository.updateAccentColor(colorOption) }
+                onAccentColorChanged = { color ->
+                    editClock({ repository.updateAccentColor(color) }) { it.copy(accentColor = color) }
                 },
                 onNightModeChanged = { isNightMode ->
                     coroutineScope.launch { repository.updateNightMode(isNightMode) }
@@ -890,10 +878,9 @@ fun FullscreenClockScreen(
         DisplaySpace.entries.size
     },
     isActivityForeground: Boolean = true,
-    leftPaneWidget: DuoWidgetType = DuoWidgetType.CLOCK,
-    rightPaneWidget: DuoWidgetType = if (preferences.showMediaPlayer) DuoWidgetType.MEDIA else DuoWidgetType.BATTERY_STATUS,
-    onLeftPaneWidgetChanged: (DuoWidgetType) -> Unit = {},
-    onRightPaneWidgetChanged: (DuoWidgetType) -> Unit = {},
+    leftPane: PaneConfig = PaneConfig(PaneConfig.PANE_LEFT),
+    rightPane: PaneConfig = PaneConfig(PaneConfig.PANE_RIGHT),
+    onPaneWidgetChanged: (String, String) -> Unit = { _, _ -> },
     onMediaPlayPause: () -> Unit = {},
     onMediaPrevious: () -> Unit = {},
     onMediaNext: () -> Unit = {},
@@ -997,10 +984,9 @@ fun FullscreenClockScreen(
                             weatherUiState = weatherUiState,
                             isActivityForeground = isActivityForeground,
                             isDuoLayoutVisible = pagerState.currentPage == DisplaySpace.DUO_LAYOUT.pageIndex,
-                            leftPaneWidget = leftPaneWidget,
-                            rightPaneWidget = rightPaneWidget,
-                            onLeftPaneWidgetChanged = onLeftPaneWidgetChanged,
-                            onRightPaneWidgetChanged = onRightPaneWidgetChanged,
+                            leftPane = leftPane,
+                            rightPane = rightPane,
+                            onPaneWidgetChanged = onPaneWidgetChanged,
                             onMediaPlayPause = onMediaPlayPause,
                             onMediaPrevious = onMediaPrevious,
                             onMediaNext = onMediaNext,

@@ -2,12 +2,14 @@ package com.kunvarpreet.standbymode.core.configuration
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.kunvarpreet.standbymode.core.preferences.clockDataStore
+import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -25,6 +27,19 @@ class DisplayProfileRepository(
     companion object {
         val KEY_SCHEMA_VERSION = intPreferencesKey("profile_schema_version")
         val KEY_ACTIVE_PROFILE_JSON = stringPreferencesKey("active_display_profile_json")
+
+        internal fun setWidgetEnabled(preferences: MutablePreferences, type: DuoWidgetType, enabled: Boolean) {
+            val profile = DisplayProfileSerializer.deserializeProfile(preferences[KEY_ACTIVE_PROFILE_JSON])
+            val panes = profile.panes.mapValues { (id, pane) ->
+                if (id != PaneConfig.PANE_LEFT && id != PaneConfig.PANE_RIGHT) return@mapValues pane
+                if (pane.widgets.any { it.widgetType == type } == enabled) return@mapValues pane
+                val widgets = if (enabled) pane.widgets + WidgetInstanceConfig(widgetType = type)
+                    else pane.widgets.filterNot { it.widgetType == type }
+                pane.withWidgets(widgets)
+            }
+            preferences[KEY_ACTIVE_PROFILE_JSON] = DisplayProfileSerializer.serializeProfile(profile.copy(panes = panes))
+        }
+
     }
 
     val profileFlow: Flow<DisplayProfile> = dataStore.data
@@ -51,6 +66,15 @@ class DisplayProfileRepository(
         }
     }
 
+    suspend fun selectWidget(paneId: String, instanceId: String) {
+        updateProfile { profile ->
+            profile.updatePane(paneId) { pane ->
+                val index = pane.widgets.indexOfFirst { it.instanceId == instanceId }
+                if (index >= 0) pane.withSafeIndex(index) else pane
+            }
+        }
+    }
+
     /**
      * Updates the clock appearance of a specific widget instance in a specific pane.
      * Guarantees that changes to this instance do NOT affect any other widget instance.
@@ -59,12 +83,18 @@ class DisplayProfileRepository(
         paneId: String,
         instanceId: String,
         appearance: ClockAppearanceConfig
+    ) = updateWidgetClockAppearance(paneId, instanceId) { appearance }
+
+    suspend fun updateWidgetClockAppearance(
+        paneId: String,
+        instanceId: String,
+        transform: (ClockAppearanceConfig) -> ClockAppearanceConfig
     ) {
         updateProfile { current ->
             current.updatePane(paneId) { pane ->
                 val updatedWidgets = pane.widgets.map { widget ->
-                    if (widget.instanceId == instanceId) {
-                        widget.copy(clockAppearance = appearance)
+                    if (widget.instanceId == instanceId && widget.widgetType == DuoWidgetType.CLOCK) {
+                        widget.copy(clockAppearance = transform(widget.clockAppearance ?: ClockAppearanceConfig()))
                     } else {
                         widget
                     }
@@ -93,8 +123,7 @@ class DisplayProfileRepository(
         updateProfile { current ->
             current.updatePane(paneId) { pane ->
                 val remaining = pane.widgets.filterNot { it.instanceId == instanceId }
-                val newIndex = if (remaining.isEmpty()) 0 else pane.selectedIndex.coerceIn(0, remaining.lastIndex)
-                pane.copy(widgets = remaining, selectedIndex = newIndex)
+                pane.withWidgets(remaining)
             }
         }
     }
@@ -106,12 +135,11 @@ class DisplayProfileRepository(
         updateProfile { current ->
             current.updatePane(paneId) { pane ->
                 val widgetMap = pane.widgets.associateBy { it.instanceId }
-                val reordered = newOrderInstanceIds.mapNotNull { widgetMap[it] }
+                val reordered = newOrderInstanceIds.distinct().mapNotNull { widgetMap[it] }
                 // Append any unmentioned widgets to avoid losing data
                 val remaining = pane.widgets.filter { it.instanceId !in newOrderInstanceIds }
                 val finalList = reordered + remaining
-                val newIndex = if (finalList.isEmpty()) 0 else pane.selectedIndex.coerceIn(0, finalList.lastIndex)
-                pane.copy(widgets = finalList, selectedIndex = newIndex)
+                pane.withWidgets(finalList)
             }
         }
     }

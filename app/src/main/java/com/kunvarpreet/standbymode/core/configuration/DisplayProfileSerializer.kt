@@ -3,6 +3,7 @@ package com.kunvarpreet.standbymode.core.configuration
 import com.kunvarpreet.standbymode.core.preferences.AccentColorOption
 import com.kunvarpreet.standbymode.core.preferences.ClockFaceType
 import com.kunvarpreet.standbymode.core.preferences.UserClockPreferences
+import com.kunvarpreet.standbymode.core.widget.DuoWidgetPolicy
 import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
 import org.json.JSONArray
 import org.json.JSONObject
@@ -179,71 +180,25 @@ object DisplayProfileSerializer {
             use24HourFormat = legacy.is24Hour
         )
 
-        val leftWidgets = mutableListOf<WidgetInstanceConfig>()
-        leftWidgets.add(
-            WidgetInstanceConfig(
-                instanceId = "migrated_left_clock",
-                widgetType = DuoWidgetType.CLOCK,
-                clockAppearance = migratedClockAppearance
-            )
-        )
-        if (legacy.showCalendarAgenda) {
-            leftWidgets.add(WidgetInstanceConfig(instanceId = "migrated_left_calendar", widgetType = DuoWidgetType.CALENDAR))
+        fun migratePane(id: String): PaneConfig {
+            val left = id == PaneConfig.PANE_LEFT
+            val types = DuoWidgetPolicy.getAvailableWidgets(left, legacy.showMediaPlayer,
+                legacy.showCalendarAgenda, legacy.showWeatherWidget, legacy.showPhotoFrame)
+            val default = DuoWidgetPolicy.getDefaultWidget(left, legacy.showMediaPlayer)
+            val side = if (left) "left" else "right"
+            val widgets = types.map { type ->
+                WidgetInstanceConfig(
+                    instanceId = "migrated_${side}_${type.name.lowercase()}",
+                    widgetType = type,
+                    clockAppearance = if (type == DuoWidgetType.CLOCK) migratedClockAppearance else null
+                )
+            }
+            return PaneConfig(id, widgets, types.indexOf(default))
         }
-        if (legacy.showWeatherWidget) {
-            leftWidgets.add(WidgetInstanceConfig(instanceId = "migrated_left_weather", widgetType = DuoWidgetType.WEATHER))
-        }
-        if (legacy.showBatteryStatus) {
-            leftWidgets.add(WidgetInstanceConfig(instanceId = "migrated_left_battery", widgetType = DuoWidgetType.BATTERY_STATUS))
-        }
-        if (legacy.showPhotoFrame) {
-            leftWidgets.add(WidgetInstanceConfig(instanceId = "migrated_left_photo", widgetType = DuoWidgetType.PHOTO_FRAME))
-        }
-        if (legacy.showMediaPlayer) {
-            leftWidgets.add(WidgetInstanceConfig(instanceId = "migrated_left_media", widgetType = DuoWidgetType.MEDIA))
-        }
-
-        val rightWidgets = mutableListOf<WidgetInstanceConfig>()
-        if (legacy.showMediaPlayer) {
-            rightWidgets.add(WidgetInstanceConfig(instanceId = "migrated_right_media", widgetType = DuoWidgetType.MEDIA))
-        }
-        if (legacy.showCalendarAgenda) {
-            rightWidgets.add(WidgetInstanceConfig(instanceId = "migrated_right_calendar", widgetType = DuoWidgetType.CALENDAR))
-        }
-        if (legacy.showWeatherWidget) {
-            rightWidgets.add(WidgetInstanceConfig(instanceId = "migrated_right_weather", widgetType = DuoWidgetType.WEATHER))
-        }
-        if (legacy.showBatteryStatus) {
-            rightWidgets.add(WidgetInstanceConfig(instanceId = "migrated_right_battery", widgetType = DuoWidgetType.BATTERY_STATUS))
-        }
-        if (legacy.showPhotoFrame) {
-            rightWidgets.add(WidgetInstanceConfig(instanceId = "migrated_right_photo", widgetType = DuoWidgetType.PHOTO_FRAME))
-        }
-        rightWidgets.add(
-            WidgetInstanceConfig(
-                instanceId = "migrated_right_clock",
-                widgetType = DuoWidgetType.CLOCK,
-                clockAppearance = migratedClockAppearance
-            )
-        )
 
         return DisplayProfile(
-            id = DisplayProfile.DEFAULT_PROFILE_ID,
-            name = "Migrated User Profile",
-            layoutMode = DisplayProfile.LAYOUT_DUO,
-            panes = mapOf(
-                PaneConfig.PANE_LEFT to PaneConfig(
-                    paneId = PaneConfig.PANE_LEFT,
-                    widgets = leftWidgets,
-                    selectedIndex = 0
-                ),
-                PaneConfig.PANE_RIGHT to PaneConfig(
-                    paneId = PaneConfig.PANE_RIGHT,
-                    widgets = rightWidgets,
-                    selectedIndex = 0
-                )
-            ),
-            isDefault = true
+            name = "Bedside",
+            panes = listOf(PaneConfig.PANE_LEFT, PaneConfig.PANE_RIGHT).associateWith(::migratePane)
         )
     }
 }

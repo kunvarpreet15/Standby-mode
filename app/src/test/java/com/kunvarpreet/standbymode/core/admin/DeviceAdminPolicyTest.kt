@@ -13,6 +13,15 @@ class DeviceAdminPolicyTest {
     // --- 1. Lock Decision Evaluation Tests ---
 
     @Test
+    fun foregroundActivationMakesOnlyTheClockImmersiveUntilChargingEnds() {
+        val source = LaunchSource.MANUAL
+        assertTrue(DeviceAdminPolicy.shouldHideSystemBars(source, AppScreen.CLOCK, true))
+        assertFalse(DeviceAdminPolicy.shouldHideSystemBars(source, AppScreen.CLOCK, false))
+        assertFalse(DeviceAdminPolicy.shouldHideSystemBars(source, AppScreen.SETTINGS, true))
+        assertFalse(DeviceAdminPolicy.shouldHideSystemBars(source, AppScreen.ONBOARDING, true))
+    }
+
+    @Test
     fun evaluateLockDecision_whenPreferenceDisabled_returnsProceedWithoutLock() {
         val decision = DeviceAdminPolicy.evaluateLockDecision(
             isLockPreferenceEnabled = false,

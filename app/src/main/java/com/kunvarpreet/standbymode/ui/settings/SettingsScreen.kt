@@ -73,6 +73,7 @@ import com.kunvarpreet.standbymode.ui.theme.StandByTextPrimary
  */
 @Composable
 fun SettingsScreen(
+    clockTargetSelector: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
     preferences: UserClockPreferences,
     formattedTime: FormattedTime,
@@ -738,6 +739,7 @@ fun SettingsScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             SettingsContent(
+                                clockTargetSelector = clockTargetSelector,
                                 preferences = preferences,
                                 accentColor = accentColor,
                                 onClockFaceChanged = onClockFaceChanged,
@@ -785,6 +787,7 @@ fun SettingsScreen(
 
                         // Settings Sections
                         SettingsContent(
+                            clockTargetSelector = clockTargetSelector,
                             preferences = preferences,
                             accentColor = accentColor,
                             onClockFaceChanged = onClockFaceChanged,
@@ -868,6 +871,7 @@ private fun SettingsTopBar(
 
 @Composable
 private fun SettingsContent(
+    clockTargetSelector: @Composable () -> Unit,
     preferences: UserClockPreferences,
     accentColor: androidx.compose.ui.graphics.Color,
     onClockFaceChanged: (ClockFaceType) -> Unit,
@@ -892,6 +896,8 @@ private fun SettingsContent(
     onOpenDreamSettings: () -> Unit = {},
     onRevisitOnboarding: () -> Unit = {}
 ) {
+    clockTargetSelector()
+
     // 1. Clock Face Selection
     SettingsSection(title = "Clock Face") {
         ClockFaceSelector(

@@ -2,6 +2,7 @@ package com.kunvarpreet.standbymode.core.configuration
 
 import com.kunvarpreet.standbymode.core.preferences.AccentColorOption
 import com.kunvarpreet.standbymode.core.preferences.ClockFaceType
+import com.kunvarpreet.standbymode.core.preferences.UserClockPreferences
 
 /**
  * Isolated appearance and typography configuration for an individual clock widget instance.
@@ -16,6 +17,14 @@ data class ClockAppearanceConfig(
     val showDateCapsule: Boolean = true,
     val use24HourFormat: Boolean = false
 ) {
+    fun applyTo(preferences: UserClockPreferences) = preferences.copy(
+        clockFace = clockFaceType,
+        accentColor = accentColor,
+        showSeconds = showSeconds,
+        showDate = showDateCapsule,
+        is24Hour = use24HourFormat
+    )
+
     companion object {
         const val DEFAULT_FONT = "Default"
         const val SERIF_FONT = "Serif"

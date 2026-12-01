@@ -63,13 +63,15 @@ object DeviceAdminPolicy {
      * Rules:
      * - Fullscreen is enabled during auto-activated sessions while viewing [AppScreen.CLOCK].
      * - Fullscreen is dismissed (system bars restored) when viewing [AppScreen.SETTINGS] or [AppScreen.ONBOARDING].
-     * - Manual sessions preserve standard system bar visibility.
+     * - A manually opened clock also goes fullscreen while foreground auto-activation conditions hold.
      */
     fun shouldHideSystemBars(
         launchSource: LaunchSource,
-        currentScreen: AppScreen
+        currentScreen: AppScreen,
+        foregroundAutoActivation: Boolean = false
     ): Boolean {
-        return launchSource == LaunchSource.AUTO_ACTIVATED && currentScreen == AppScreen.CLOCK
+        return currentScreen == AppScreen.CLOCK &&
+            (launchSource == LaunchSource.AUTO_ACTIVATED || foregroundAutoActivation)
     }
 
     /**

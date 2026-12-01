@@ -7,13 +7,17 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
+import com.kunvarpreet.standbymode.core.configuration.PaneConfig
+import com.kunvarpreet.standbymode.core.configuration.WidgetInstanceConfig
+import kotlinx.coroutines.flow.drop
 
 /**
  * Reusable vertical widget stack container for Duo Layout panes.
@@ -23,58 +27,42 @@ import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
  */
 @Composable
 fun DuoWidgetStackView(
-    availableWidgets: List<DuoWidgetType>,
-    selectedWidget: DuoWidgetType,
-    onWidgetSelected: (DuoWidgetType) -> Unit,
+    pane: PaneConfig,
+    onWidgetSelected: (String) -> Unit,
     paneLabel: String,
     accentColor: Color,
     isNightMode: Boolean,
     modifier: Modifier = Modifier,
     indicatorAlignment: Alignment = Alignment.CenterEnd,
-    content: @Composable (DuoWidgetType) -> Unit
+    content: @Composable (WidgetInstanceConfig) -> Unit
 ) {
+    val availableWidgets = pane.widgets
     if (availableWidgets.isEmpty()) {
         Box(modifier = modifier.fillMaxSize())
         return
     }
-
-    val initialIndex = availableWidgets.indexOf(selectedWidget).coerceAtLeast(0)
-    val pagerState = rememberPagerState(
-        initialPage = initialIndex
-    ) {
-        availableWidgets.size
-    }
-
-    // Synchronize pager when selectedWidget is changed externally (e.g. settings fallback)
-    val targetIndex = availableWidgets.indexOf(selectedWidget).coerceAtLeast(0)
-    LaunchedEffect(targetIndex, availableWidgets) {
-        if (pagerState.currentPage != targetIndex && targetIndex in availableWidgets.indices) {
-            pagerState.scrollToPage(targetIndex)
+    val selectedIndex = pane.selectedIndex.coerceIn(availableWidgets.indices)
+    val pagerState = rememberPagerState(initialPage = selectedIndex) { availableWidgets.size }
+    val notifySelection = rememberUpdatedState(onWidgetSelected)
+    LaunchedEffect(pane, pagerState) {
+        pagerState.scrollToPage(selectedIndex)
+        snapshotFlow { pagerState.settledPage }.drop(1).collect { index ->
+            availableWidgets.getOrNull(index)?.let { notifySelection.value(it.instanceId) }
         }
     }
-
-    // Notify caller when user finishes a vertical swipe gesture to a new widget
-    LaunchedEffect(pagerState.currentPage, availableWidgets) {
-        if (pagerState.currentPage in availableWidgets.indices) {
-            val newlySelected = availableWidgets[pagerState.currentPage]
-            if (newlySelected != selectedWidget) {
-                onWidgetSelected(newlySelected)
-            }
-        }
-    }
-
-    val currentWidget = availableWidgets.getOrElse(pagerState.currentPage) { selectedWidget }
+    val currentWidget = availableWidgets.getOrElse(pagerState.currentPage) { availableWidgets[selectedIndex] }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .semantics {
-                contentDescription = "$paneLabel stack displaying ${currentWidget.displayName}"
+                contentDescription = "$paneLabel stack displaying ${currentWidget.widgetType.displayName}"
             }
     ) {
         // Vertical Pager: finite, bounded navigation between available widgets
         VerticalPager(
             state = pagerState,
+            key = { availableWidgets[it].instanceId },
             userScrollEnabled = availableWidgets.size > 1,
             modifier = Modifier.fillMaxSize()
         ) { pageIndex ->
@@ -94,7 +82,7 @@ fun DuoWidgetStackView(
             accentColor = accentColor,
             isNightMode = isNightMode,
             paneLabel = paneLabel,
-            currentWidgetName = currentWidget.displayName,
+            currentWidgetName = currentWidget.widgetType.displayName,
             modifier = Modifier
                 .align(indicatorAlignment)
                 .padding(end = 4.dp)
