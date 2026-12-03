@@ -1,10 +1,17 @@
 package com.kunvarpreet.standbymode.ui.duo
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -12,6 +19,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -28,6 +36,7 @@ import kotlinx.coroutines.flow.drop
 @Composable
 fun DuoWidgetStackView(
     pane: PaneConfig,
+    onEdit: () -> Unit,
     onWidgetSelected: (String) -> Unit,
     paneLabel: String,
     accentColor: Color,
@@ -36,9 +45,15 @@ fun DuoWidgetStackView(
     indicatorAlignment: Alignment = Alignment.CenterEnd,
     content: @Composable (WidgetInstanceConfig) -> Unit
 ) {
+    val edit = rememberUpdatedState(onEdit)
+    val paneModifier = modifier.fillMaxSize().pointerInput(pane.paneId) {
+        detectTapGestures(onLongPress = { edit.value() })
+    }
     val availableWidgets = pane.widgets
     if (availableWidgets.isEmpty()) {
-        Box(modifier = modifier.fillMaxSize())
+        Box(paneModifier, contentAlignment = Alignment.Center) {
+            TextButton(onClick = onEdit) { Text("Add widget to ${paneLabel.lowercase()}") }
+        }
         return
     }
     val selectedIndex = pane.selectedIndex.coerceIn(availableWidgets.indices)
@@ -53,8 +68,7 @@ fun DuoWidgetStackView(
     val currentWidget = availableWidgets.getOrElse(pagerState.currentPage) { availableWidgets[selectedIndex] }
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
+        modifier = paneModifier
             .semantics {
                 contentDescription = "$paneLabel stack displaying ${currentWidget.widgetType.displayName}"
             }
@@ -73,6 +87,10 @@ fun DuoWidgetStackView(
             ) {
                 content(widgetType)
             }
+        }
+
+        IconButton(onClick = onEdit, modifier = Modifier.align(Alignment.BottomEnd)) {
+            Icon(Icons.Default.Edit, contentDescription = "Edit ${paneLabel.lowercase()}", tint = accentColor)
         }
 
         // Unobtrusive Vertical Stack Affordance Indicator

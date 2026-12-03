@@ -105,6 +105,7 @@ import com.kunvarpreet.standbymode.ui.clock.DatePill
 import com.kunvarpreet.standbymode.ui.clock.RetroFlipClockView
 import com.kunvarpreet.standbymode.ui.display.PageDotsIndicator
 import com.kunvarpreet.standbymode.ui.duo.DuoLayoutScreen
+import com.kunvarpreet.standbymode.ui.duo.PaneEditor
 import com.kunvarpreet.standbymode.ui.media.MediaMiniWidget
 import com.kunvarpreet.standbymode.ui.onboarding.OnboardingScreen
 import com.kunvarpreet.standbymode.ui.photoframe.FullscreenPhotoFrameScreen
@@ -633,6 +634,15 @@ fun StandByAppShell(
 
     when (currentScreen) {
         AppScreen.CLOCK -> {
+            var editingPaneId by rememberSaveable { mutableStateOf<String?>(null) }
+            val editingPane = when (editingPaneId) {
+                leftPane.paneId -> leftPane
+                rightPane.paneId -> rightPane
+                else -> null
+            }
+            if (editingPane != null) {
+                PaneEditor(editingPane, profileRepository, coroutineScope) { editingPaneId = null }
+            }
             FullscreenClockScreen(
                 preferences = preferences,
                 formattedTime = formattedTime,
@@ -644,6 +654,7 @@ fun StandByAppShell(
                 isActivityForeground = isActivityForeground,
                 leftPane = leftPane,
                 rightPane = rightPane,
+                onEditPane = { editingPaneId = it },
                 onPaneWidgetChanged = { paneId, instanceId ->
                     coroutineScope.launch { profileRepository.selectWidget(paneId, instanceId) }
                 },
@@ -880,6 +891,7 @@ fun FullscreenClockScreen(
     isActivityForeground: Boolean = true,
     leftPane: PaneConfig = PaneConfig(PaneConfig.PANE_LEFT),
     rightPane: PaneConfig = PaneConfig(PaneConfig.PANE_RIGHT),
+    onEditPane: (String) -> Unit = {},
     onPaneWidgetChanged: (String, String) -> Unit = { _, _ -> },
     onMediaPlayPause: () -> Unit = {},
     onMediaPrevious: () -> Unit = {},
@@ -987,6 +999,7 @@ fun FullscreenClockScreen(
                             leftPane = leftPane,
                             rightPane = rightPane,
                             onPaneWidgetChanged = onPaneWidgetChanged,
+                            onEditPane = onEditPane,
                             onMediaPlayPause = onMediaPlayPause,
                             onMediaPrevious = onMediaPrevious,
                             onMediaNext = onMediaNext,

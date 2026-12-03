@@ -107,10 +107,13 @@ class DisplayProfileRepository(
     /**
      * Appends a new widget instance to a pane stack.
      */
-    suspend fun addWidgetToPane(paneId: String, widget: WidgetInstanceConfig) {
+    suspend fun addWidgetToPane(paneId: String, widget: WidgetInstanceConfig, select: Boolean = false) {
         updateProfile { current ->
             current.updatePane(paneId) { pane ->
-                pane.copy(widgets = pane.widgets + widget)
+                pane.copy(
+                    widgets = pane.widgets + widget,
+                    selectedIndex = if (select) pane.widgets.size else pane.selectedIndex
+                )
             }
         }
     }
@@ -124,6 +127,19 @@ class DisplayProfileRepository(
             current.updatePane(paneId) { pane ->
                 val remaining = pane.widgets.filterNot { it.instanceId == instanceId }
                 pane.withWidgets(remaining)
+            }
+        }
+    }
+
+    suspend fun moveWidget(paneId: String, instanceId: String, offset: Int) {
+        updateProfile { profile ->
+            profile.updatePane(paneId) { pane ->
+                val index = pane.widgets.indexOfFirst { it.instanceId == instanceId }
+                val destination = index + offset
+                if (index < 0 || destination !in pane.widgets.indices) return@updatePane pane
+                val widgets = pane.widgets.toMutableList()
+                widgets.add(destination, widgets.removeAt(index))
+                pane.withWidgets(widgets)
             }
         }
     }

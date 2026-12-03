@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -103,7 +106,7 @@ fun ClockFaceSelector(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
-                    .clickable(role = Role.RadioButton) { onSelectFace(face) }
+                    .selectable(selected = isSelected, role = Role.RadioButton) { onSelectFace(face) }
             ) {
                 Box(
                     modifier = Modifier
@@ -145,7 +148,8 @@ fun AccentColorPicker(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clickable(role = Role.RadioButton) { onSelectColor(option) },
+                    .selectable(selected = isSelected, role = Role.RadioButton) { onSelectColor(option) }
+                    .semantics { contentDescription = option.displayName },
                 contentAlignment = Alignment.Center
             ) {
                 if (isSelected) {
@@ -168,7 +172,7 @@ fun AccentColorPicker(
                     if (isSelected) {
                         Icon(
                             imageVector = Icons.Default.Check,
-                            contentDescription = "${option.displayName} selected",
+                            contentDescription = null,
                             tint = Color.Black,
                             modifier = Modifier.size(20.dp)
                         )

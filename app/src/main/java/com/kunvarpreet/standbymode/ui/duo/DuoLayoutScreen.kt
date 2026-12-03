@@ -80,6 +80,7 @@ fun DuoLayoutScreen(
     isDuoLayoutVisible: Boolean = true,
     leftPane: PaneConfig = PaneConfig(PaneConfig.PANE_LEFT),
     rightPane: PaneConfig = PaneConfig(PaneConfig.PANE_RIGHT),
+    onEditPane: (String) -> Unit = {},
     onPaneWidgetChanged: (String, String) -> Unit = { _, _ -> },
     onMediaPlayPause: () -> Unit,
     onMediaPrevious: () -> Unit,
@@ -133,6 +134,7 @@ fun DuoLayoutScreen(
                 ) {
                     DuoWidgetStackView(
                         pane = leftPane,
+                        onEdit = { onEditPane(leftPane.paneId) },
                         onWidgetSelected = { onPaneWidgetChanged(leftPane.paneId, it) },
                         paneLabel = "Left pane",
                         accentColor = palette.accentColor,
@@ -184,6 +186,7 @@ fun DuoLayoutScreen(
                 ) {
                     DuoWidgetStackView(
                         pane = rightPane,
+                        onEdit = { onEditPane(rightPane.paneId) },
                         onWidgetSelected = { onPaneWidgetChanged(rightPane.paneId, it) },
                         paneLabel = "Right pane",
                         accentColor = palette.accentColor,
@@ -236,6 +239,7 @@ fun DuoLayoutScreen(
                 ) {
                     DuoWidgetStackView(
                         pane = leftPane,
+                        onEdit = { onEditPane(leftPane.paneId) },
                         onWidgetSelected = { onPaneWidgetChanged(leftPane.paneId, it) },
                         paneLabel = "Top pane",
                         accentColor = palette.accentColor,
@@ -287,6 +291,7 @@ fun DuoLayoutScreen(
                 ) {
                     DuoWidgetStackView(
                         pane = rightPane,
+                        onEdit = { onEditPane(rightPane.paneId) },
                         onWidgetSelected = { onPaneWidgetChanged(rightPane.paneId, it) },
                         paneLabel = "Bottom pane",
                         accentColor = palette.accentColor,
@@ -503,6 +508,7 @@ fun DuoClockPane(
                 }
                 ClockFaceType.RETRO_FLIP -> {
                     RetroFlipClockView(
+                        textColor = palette.accentColor,
                         hours = formattedTime.hours,
                         minutes = formattedTime.minutes,
                         isNightMode = preferences.isNightModeEnabled,

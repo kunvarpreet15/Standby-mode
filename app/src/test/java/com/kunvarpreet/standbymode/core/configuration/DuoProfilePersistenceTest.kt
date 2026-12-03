@@ -23,6 +23,45 @@ class DuoProfilePersistenceTest {
     @get:Rule val folder = TemporaryFolder()
 
     @Test
+    fun editorPreservesIdentityAcrossMovesReplacementAndAnEmptyStack() = runBlocking {
+        val job = Job()
+        val file = File(folder.root, "editor.preferences_pb")
+        val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + job)) { file }
+        val repo = DisplayProfileRepository(store)
+        val id = PaneConfig.PANE_RIGHT
+        suspend fun pane() = repo.profileFlow.first().panes.getValue(id)
+        val original = DisplayProfile.createDefaultProfile()
+        try {
+            repo.saveProfile(original.updatePane(id) { PaneConfig(id) })
+            val first = WidgetInstanceConfig(widgetType = DuoWidgetType.CLOCK)
+            val second = WidgetInstanceConfig(widgetType = DuoWidgetType.CLOCK)
+            repo.addWidgetToPane(id, first, select = true)
+            repo.addWidgetToPane(id, second, select = true)
+            repo.moveWidget(id, second.instanceId, -1)
+            repo.moveWidget(id, second.instanceId, -1)
+            assertEquals(listOf(second, first), pane().widgets)
+            assertEquals(second, pane().activeWidget)
+
+            val weather = WidgetInstanceConfig(widgetType = DuoWidgetType.WEATHER)
+            repo.replaceWidgetInPane(id, second.instanceId, weather)
+            repo.moveWidget(id, second.instanceId, 1)
+            assertEquals(weather, pane().activeWidget)
+            repo.moveWidget(id, weather.instanceId, 1)
+            assertEquals(listOf(first, weather), pane().widgets)
+            repo.removeWidgetFromPane(id, weather.instanceId)
+            assertEquals(first, pane().activeWidget)
+            repo.removeWidgetFromPane(id, first.instanceId)
+            assertEquals(PaneConfig(id), pane())
+            repo.addWidgetToPane(id, weather, select = true)
+            assertEquals(weather, pane().activeWidget)
+            assertEquals(original.getPane(PaneConfig.PANE_LEFT),
+                repo.profileFlow.first().getPane(PaneConfig.PANE_LEFT))
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test
     fun upgradeEditAndReopenPreservesBothInstancesAndTheirAppearance() = runBlocking {
         val file = File(folder.root, "clock.preferences_pb")
         val legacyJob = Job()
