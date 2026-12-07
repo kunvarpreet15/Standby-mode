@@ -89,7 +89,9 @@ fun DuoWidgetStackView(
             }
         }
 
-        IconButton(onClick = onEdit, modifier = Modifier.align(Alignment.BottomEnd)) {
+        // Keep both edit actions clear of the dashboard pager controls at bottom center.
+        val editAlignment = if (pane.paneId == PaneConfig.PANE_LEFT) Alignment.BottomStart else Alignment.BottomEnd
+        IconButton(onClick = onEdit, modifier = Modifier.align(editAlignment)) {
             Icon(Icons.Default.Edit, contentDescription = "Edit ${paneLabel.lowercase()}", tint = accentColor)
         }
 

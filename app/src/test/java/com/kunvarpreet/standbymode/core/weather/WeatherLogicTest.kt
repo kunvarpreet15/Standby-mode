@@ -223,4 +223,14 @@ class WeatherLogicTest {
         assertFalse(WeatherLogic.isCacheFresh(-1L, now))
         assertFalse(WeatherLogic.isCacheFresh(now + 10_000L, now)) // future timestamp
     }
+
+    @Test
+    fun visibleRefreshUsesRemainingCacheLifetimeAndBacksOffAfterFailure() {
+        val expiry = WeatherLogic.CACHE_EXPIRY_MILLIS
+        val fetched = 10_000_000L
+        assertEquals(1L, WeatherLogic.refreshDelayMillis(fetched, fetched + expiry - 1))
+        assertEquals(expiry, WeatherLogic.refreshDelayMillis(null, fetched))
+        assertEquals(expiry, WeatherLogic.refreshDelayMillis(fetched, fetched + expiry))
+        assertEquals(expiry, WeatherLogic.refreshDelayMillis(fetched, fetched - 1))
+    }
 }

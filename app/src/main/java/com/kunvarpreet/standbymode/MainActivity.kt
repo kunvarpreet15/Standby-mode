@@ -79,6 +79,7 @@ import com.kunvarpreet.standbymode.core.charging.ChargingNotificationManager
 import com.kunvarpreet.standbymode.core.configuration.ClockAppearanceConfig
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfileRepository
 import com.kunvarpreet.standbymode.core.configuration.PaneConfig
+import com.kunvarpreet.standbymode.core.display.BedsideBrightness
 import com.kunvarpreet.standbymode.core.display.DisplaySpace
 import com.kunvarpreet.standbymode.core.display.KeepScreenAwakePolicy
 import com.kunvarpreet.standbymode.core.dream.DreamPolicy
@@ -109,6 +110,7 @@ import com.kunvarpreet.standbymode.ui.duo.PaneEditor
 import com.kunvarpreet.standbymode.ui.media.MediaMiniWidget
 import com.kunvarpreet.standbymode.ui.onboarding.OnboardingScreen
 import com.kunvarpreet.standbymode.ui.photoframe.FullscreenPhotoFrameScreen
+import com.kunvarpreet.standbymode.ui.settings.OvernightControls
 import com.kunvarpreet.standbymode.ui.settings.SettingsButton
 import com.kunvarpreet.standbymode.ui.settings.SettingsScreen
 import com.kunvarpreet.standbymode.ui.theme.StandByBackground
@@ -643,39 +645,41 @@ fun StandByAppShell(
             if (editingPane != null) {
                 PaneEditor(editingPane, profileRepository, coroutineScope) { editingPaneId = null }
             }
-            FullscreenClockScreen(
-                preferences = preferences,
-                formattedTime = formattedTime,
-                batteryState = batteryState,
-                mediaWidgetUiState = mediaWidgetUiState,
-                calendarUiState = calendarUiState,
-                weatherUiState = weatherUiState,
-                pagerState = pagerState,
-                isActivityForeground = isActivityForeground,
-                leftPane = leftPane,
-                rightPane = rightPane,
-                onEditPane = { editingPaneId = it },
-                onPaneWidgetChanged = { paneId, instanceId ->
-                    coroutineScope.launch { profileRepository.selectWidget(paneId, instanceId) }
-                },
-                onMediaPlayPause = { mediaSessionRepository.playPause() },
-                onMediaPrevious = { mediaSessionRepository.skipToPrevious() },
-                onMediaNext = { mediaSessionRepository.skipToNext() },
-                onMediaSeek = { positionMillis -> mediaSessionRepository.seekTo(positionMillis) },
-                onOpenMediaPermissionSettings = openMediaSettings,
-                onOpenCalendarPermissionSettings = openCalendarSettings,
-                onCalendarRetry = { calendarRepository.refresh() },
-                onOpenWeatherPermissionSettings = openWeatherSettings,
-                onWeatherRetry = { weatherRepository.refresh() },
-                onLaunchPhotoPicker = onLaunchPhotoPicker,
-                onOpenFullscreenPhotoFrame = {
-                    coroutineScope.launch {
-                        pagerState.animateScrollToPage(DisplaySpace.PHOTO_FRAME.pageIndex)
-                    }
-                },
-                onOpenSettings = { currentScreen = AppScreen.SETTINGS },
-                modifier = modifier
-            )
+            BedsideBrightness(window, preferences.nightSchedule, isActivityForeground) { night, touch ->
+                FullscreenClockScreen(
+                    preferences = preferences.copy(isNightModeEnabled = preferences.isNightModeEnabled || night),
+                    formattedTime = formattedTime,
+                    batteryState = batteryState,
+                    mediaWidgetUiState = mediaWidgetUiState,
+                    calendarUiState = calendarUiState,
+                    weatherUiState = weatherUiState,
+                    pagerState = pagerState,
+                    isActivityForeground = isActivityForeground,
+                    leftPane = leftPane,
+                    rightPane = rightPane,
+                    onEditPane = { editingPaneId = it },
+                    onPaneWidgetChanged = { paneId, instanceId ->
+                        coroutineScope.launch { profileRepository.selectWidget(paneId, instanceId) }
+                    },
+                    onMediaPlayPause = { mediaSessionRepository.playPause() },
+                    onMediaPrevious = { mediaSessionRepository.skipToPrevious() },
+                    onMediaNext = { mediaSessionRepository.skipToNext() },
+                    onMediaSeek = { positionMillis -> mediaSessionRepository.seekTo(positionMillis) },
+                    onOpenMediaPermissionSettings = openMediaSettings,
+                    onOpenCalendarPermissionSettings = openCalendarSettings,
+                    onCalendarRetry = { calendarRepository.refresh() },
+                    onOpenWeatherPermissionSettings = openWeatherSettings,
+                    onWeatherRetry = { weatherRepository.refresh() },
+                    onLaunchPhotoPicker = onLaunchPhotoPicker,
+                    onOpenFullscreenPhotoFrame = {
+                        coroutineScope.launch {
+                            pagerState.animateScrollToPage(DisplaySpace.PHOTO_FRAME.pageIndex)
+                        }
+                    },
+                    onOpenSettings = { currentScreen = AppScreen.SETTINGS },
+                    modifier = modifier.then(touch)
+                )
+            }
         }
         AppScreen.SETTINGS -> {
             BackHandler {
@@ -699,10 +703,11 @@ fun StandByAppShell(
             }
 
             SettingsScreen(
+                overnightControls = { OvernightControls(preferences, repository) },
                 clockTargetSelector = {
                     if (clockPanes.isNotEmpty()) {
                         Text("Clock to edit")
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(selected = target == null, onClick = { targetId = PaneConfig.PANE_FULLSCREEN },
                                 label = { Text("Fullscreen") })
                             for (pane in clockPanes) {

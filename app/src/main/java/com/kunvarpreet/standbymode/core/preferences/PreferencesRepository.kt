@@ -7,10 +7,12 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfileRepository
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfileSerializer
+import com.kunvarpreet.standbymode.core.display.NightSchedule
 import com.kunvarpreet.standbymode.core.photoframe.PhotoFrameLogic
 import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
 import kotlinx.coroutines.flow.Flow
@@ -39,6 +41,10 @@ internal object DuoProfileMigration : DataMigration<Preferences> {
 }
 
 private object PreferencesKeys {
+    val SCHEDULE = booleanPreferencesKey("night_schedule")
+    val START = intPreferencesKey("night_start_minute")
+    val END = intPreferencesKey("night_end_minute")
+    val LIGHT_SENSOR = booleanPreferencesKey("night_light_sensor")
     val CLOCK_FACE = stringPreferencesKey("clock_face")
     val IS_24_HOUR = booleanPreferencesKey("is_24_hour")
     val SHOW_SECONDS = booleanPreferencesKey("show_seconds")
@@ -81,6 +87,12 @@ private fun readClockPreferences(preferences: Preferences): UserClockPreferences
     val lockDeviceOnNotificationActivation = preferences[PreferencesKeys.LOCK_DEVICE_ON_NOTIFICATION_ACTIVATION] ?: false
 
     return UserClockPreferences(
+        nightSchedule = NightSchedule(
+            enabled = preferences[PreferencesKeys.SCHEDULE] ?: false,
+            startMinute = preferences[PreferencesKeys.START] ?: NightSchedule().startMinute,
+            endMinute = preferences[PreferencesKeys.END] ?: NightSchedule().endMinute,
+            useLightSensor = preferences[PreferencesKeys.LIGHT_SENSOR] ?: false
+        ),
         clockFace = ClockFaceType.fromName(clockFaceName),
         is24Hour = is24Hour,
         showSeconds = showSeconds,
@@ -123,6 +135,15 @@ class PreferencesRepository(private val context: Context) {
         } catch (e: IOException) {
             android.util.Log.e("PreferencesRepository", "I/O error updating clock preferences in DataStore", e)
         }
+    }
+
+    suspend fun setScheduleEnabled(enabled: Boolean) = safeEdit { it[PreferencesKeys.SCHEDULE] = enabled }
+
+    suspend fun setLightSensorEnabled(enabled: Boolean) = safeEdit { it[PreferencesKeys.LIGHT_SENSOR] = enabled }
+
+    suspend fun setScheduleTime(start: Boolean, minute: Int) {
+        require(minute in 0 until 1440)
+        safeEdit { it[if (start) PreferencesKeys.START else PreferencesKeys.END] = minute }
     }
 
     suspend fun updateClockFace(clockFace: ClockFaceType) {

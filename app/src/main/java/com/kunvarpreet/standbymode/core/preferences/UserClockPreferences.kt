@@ -1,6 +1,7 @@
 package com.kunvarpreet.standbymode.core.preferences
 
 import androidx.compose.ui.graphics.Color
+import com.kunvarpreet.standbymode.core.display.NightSchedule
 import com.kunvarpreet.standbymode.ui.theme.StandByAccentBlue
 import com.kunvarpreet.standbymode.ui.theme.StandByAccentGreen
 import com.kunvarpreet.standbymode.ui.theme.StandByAccentOrange
@@ -108,5 +109,6 @@ data class UserClockPreferences(
     val photoFrameUris: List<String> = emptyList(),
     val autoActivateOnChargeAndLandscape: Boolean = false,
     val isOnboardingCompleted: Boolean = false,
-    val lockDeviceOnNotificationActivation: Boolean = false
+    val lockDeviceOnNotificationActivation: Boolean = false,
+    val nightSchedule: NightSchedule = NightSchedule()
 )

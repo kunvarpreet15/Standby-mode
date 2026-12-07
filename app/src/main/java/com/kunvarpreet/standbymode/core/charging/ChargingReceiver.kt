@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Manifest-declared BroadcastReceiver for charging events.
+ * Application-scoped BroadcastReceiver for charging events.
  *
  * Receives Intent.ACTION_POWER_CONNECTED and Intent.ACTION_POWER_DISCONNECTED.
  * Uses goAsync() to read DataStore preferences asynchronously without blocking the main thread.

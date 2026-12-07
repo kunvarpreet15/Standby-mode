@@ -1,10 +1,17 @@
 package com.kunvarpreet.standbymode.core.dream
 
 import android.service.dreams.DreamService
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
@@ -18,6 +25,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.kunvarpreet.standbymode.core.display.BedsideBrightness
 import com.kunvarpreet.standbymode.core.preferences.PreferencesRepository
 import com.kunvarpreet.standbymode.core.preferences.UserClockPreferences
 import com.kunvarpreet.standbymode.ui.dream.DreamClockContent
@@ -67,20 +75,30 @@ class StandByDreamService : DreamService(), LifecycleOwner, SavedStateRegistryOw
         decor.setViewTreeSavedStateRegistryOwner(this)
         decor.setViewTreeViewModelStoreOwner(this)
 
-        val newComposeView = ComposeView(this).apply {
+        val newComposeView = ComposeView(decor.context).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(this@StandByDreamService))
             setContent {
                 val preferences by preferencesRepository.preferencesFlow.collectAsState(
                     initial = UserClockPreferences()
                 )
 
-                // Adjust dream screen brightness in response to Night Mode
-                setScreenBright(DreamPolicy.resolveScreenBrightness(preferences.isNightModeEnabled))
-
-                DreamClockContent(
-                    preferences = preferences,
-                    isDreaming = isDreamingState
-                )
+                BedsideBrightness(window, preferences.nightSchedule, isDreamingState) { night, touch ->
+                    SideEffect {
+                        isInteractive = night
+                        setScreenBright(night || DreamPolicy.resolveScreenBrightness(preferences.isNightModeEnabled))
+                    }
+                    Box(touch) {
+                        DreamClockContent(
+                            preferences = preferences.copy(isNightModeEnabled = preferences.isNightModeEnabled || night),
+                            isDreaming = isDreamingState
+                        )
+                        if (night) {
+                            TextButton(onClick = { wakeUp() }, modifier = Modifier.align(Alignment.BottomEnd).safeDrawingPadding()) {
+                                Text("Exit screen saver")
+                            }
+                        }
+                    }
+                }
             }
         }
 

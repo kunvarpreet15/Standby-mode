@@ -73,6 +73,7 @@ import com.kunvarpreet.standbymode.ui.theme.StandByTextPrimary
  */
 @Composable
 fun SettingsScreen(
+    overnightControls: @Composable () -> Unit = {},
     clockTargetSelector: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
     preferences: UserClockPreferences,
@@ -739,6 +740,7 @@ fun SettingsScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             SettingsContent(
+                                overnightControls = overnightControls,
                                 clockTargetSelector = clockTargetSelector,
                                 preferences = preferences,
                                 accentColor = accentColor,
@@ -787,6 +789,7 @@ fun SettingsScreen(
 
                         // Settings Sections
                         SettingsContent(
+                            overnightControls = overnightControls,
                             clockTargetSelector = clockTargetSelector,
                             preferences = preferences,
                             accentColor = accentColor,
@@ -871,6 +874,7 @@ private fun SettingsTopBar(
 
 @Composable
 private fun SettingsContent(
+    overnightControls: @Composable () -> Unit,
     clockTargetSelector: @Composable () -> Unit,
     preferences: UserClockPreferences,
     accentColor: androidx.compose.ui.graphics.Color,
@@ -962,6 +966,7 @@ private fun SettingsContent(
 
     // 4. Display Mode (Night Mode & Burn-In Protection & Keep Screen Awake & Battery Status)
     SettingsSection(title = "Display Mode") {
+        overnightControls()
         SettingsToggleRow(
             title = "Night Mode",
             subtitle = "Switch clock display to red on black for low-light environments",
@@ -1084,7 +1089,7 @@ private fun SettingsContent(
         )
         SettingsToggleRow(
             title = "Auto-activate in landscape while charging",
-            subtitle = "Enter StandBy Mode when charging horizontally; dismiss when unplugged or upright",
+            subtitle = "Show the open clock full screen when charging in landscape",
             checked = preferences.autoActivateOnChargeAndLandscape,
             onCheckedChange = onAutoActivateChanged,
             accentColor = accentColor
@@ -1107,7 +1112,7 @@ private fun SettingsContent(
             accentColor = accentColor
         )
         Text(
-            text = "System settings govern when screensavers start (e.g., while docked or charging). If your device does not open Screen Saver settings directly, look under Android Settings > Display > Screen saver.",
+            text = "Select StandByMode in Android screen saver settings and choose While charging. Use Preview to try it now, or leave the phone plugged in and let the screen time out.",
             color = StandByTextMuted,
             fontSize = 12.sp,
             fontFamily = FontFamily.SansSerif,

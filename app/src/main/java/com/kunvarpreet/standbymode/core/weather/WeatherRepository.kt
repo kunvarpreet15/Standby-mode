@@ -50,6 +50,7 @@ class WeatherRepository(
     private val tag = "WeatherRepository"
 
     private val scope = CoroutineScope(SupervisorJob() + mainDispatcher)
+    private var refreshTimer: Job? = null
     private var activeJob: Job? = null
     private val requestCounter = AtomicLong(0)
 
@@ -81,6 +82,7 @@ class WeatherRepository(
     fun stopObserving() {
         if (!isObserving) return
         isObserving = false
+        refreshTimer?.cancel()
         activeJob?.cancel()
         activeJob = null
     }
@@ -90,6 +92,7 @@ class WeatherRepository(
      */
     fun refresh() {
         if (!isObserving) return
+        refreshTimer?.cancel()
         if (!hasLocationPermission()) {
             _uiState.value = WeatherUiState.PermissionRequired()
             return
@@ -98,6 +101,7 @@ class WeatherRepository(
         val cached = cachedForecast
         val now = System.currentTimeMillis()
         if (cached != null && WeatherLogic.isCacheFresh(cached.lastUpdatedMillis, now)) {
+            scheduleRefresh(cached.lastUpdatedMillis)
             _uiState.value = WeatherUiState.Loaded(cached)
             return
         }
@@ -147,7 +151,19 @@ class WeatherRepository(
                     val message = e.localizedMessage ?: "Failed to load weather data"
                     _uiState.value = WeatherUiState.Error(message)
                 }
+            } finally {
+                if (isObserving && currentRequestId == requestCounter.get()) {
+                    scheduleRefresh(cachedForecast?.lastUpdatedMillis)
+                }
             }
+        }
+    }
+
+    private fun scheduleRefresh(updatedAt: Long?) {
+        refreshTimer?.cancel()
+        refreshTimer = scope.launch {
+            kotlinx.coroutines.delay(WeatherLogic.refreshDelayMillis(updatedAt, System.currentTimeMillis()))
+            refresh()
         }
     }
 

@@ -318,4 +318,20 @@ class CalendarLogicTest {
         val selected = CalendarLogic.selectNextEvent(listOf(invalidTimestampEvent), 1000L)
         assertNull(selected)
     }
+
+    @Test
+    fun allDayDatesSurviveOffsetAndDstChanges() {
+        val begin = java.time.Instant.parse("2026-03-08T00:00:00Z").toEpochMilli()
+        val end = begin + 86_400_000
+        for (zoneName in listOf("America/New_York", "Asia/Kolkata")) {
+            val zone = ZoneId.of(zoneName)
+            val localStart = CalendarLogic.providerTimeToLocalMillis(begin, true, zone)
+            val localEnd = CalendarLogic.providerTimeToLocalMillis(end, true, zone)
+            val event = CalendarEventItem(1L, "Holiday", localStart, localEnd, isAllDay = true)
+            assertEquals(setOf(8), CalendarLogic.calculateEventDays(listOf(event), YearMonth.of(2026, 3), zone))
+            assertTrue(CalendarLogic.selectNextEvent(listOf(event), localEnd - 1)!!.isOngoing)
+            assertNull(CalendarLogic.selectNextEvent(listOf(event), localEnd))
+            assertEquals(begin, CalendarLogic.providerTimeToLocalMillis(begin, false, zone))
+        }
+    }
 }

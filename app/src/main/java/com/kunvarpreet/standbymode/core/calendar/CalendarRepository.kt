@@ -10,6 +10,7 @@ import android.os.Looper
 import android.provider.CalendarContract
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.kunvarpreet.standbymode.core.time.timeFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
@@ -38,6 +40,10 @@ class CalendarRepository(
     private val tag = "CalendarRepository"
 
     private val scope = CoroutineScope(SupervisorJob() + mainDispatcher)
+    private var clockJob: Job? = null
+    private var loadedDate: LocalDate? = null
+    private var loadedZone: ZoneId? = null
+    private var loadedEvents: List<CalendarEventItem> = emptyList()
     private var activeQueryJob: Job? = null
 
     private val _uiState = MutableStateFlow<CalendarAgendaUiState>(CalendarAgendaUiState.Loading)
@@ -84,8 +90,20 @@ class CalendarRepository(
             Log.w(tag, "Failed to register calendar content observer", e)
         }
 
-        // Trigger initial data load
-        refresh()
+        clockJob = scope.launch {
+            timeFlow(context).collect { instant ->
+                val zone = ZoneId.systemDefault()
+                val date = instant.atZone(zone).toLocalDate()
+                if (date != loadedDate || zone != loadedZone) {
+                    if (activeQueryJob?.isActive != true) refresh()
+                } else {
+                    val loaded = _uiState.value as? CalendarAgendaUiState.Loaded
+                    if (loaded != null) {
+                        _uiState.value = loaded.copy(nextEvent = CalendarLogic.selectNextEvent(loadedEvents, instant.toEpochMilli()))
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -102,6 +120,9 @@ class CalendarRepository(
                 Log.w(tag, "Error unregistering calendar content observer", e)
             }
         }
+        clockJob?.cancel()
+        loadedDate = null
+        loadedEvents = emptyList()
         contentObserver = null
         activeQueryJob?.cancel()
         activeQueryJob = null
@@ -131,7 +152,7 @@ class CalendarRepository(
 
         val zoneId = ZoneId.systemDefault()
         val nowMillis = System.currentTimeMillis()
-        val today = LocalDate.now(zoneId)
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
         val currentYearMonth = YearMonth.from(today)
         val locale = Locale.getDefault()
 
@@ -140,6 +161,9 @@ class CalendarRepository(
                 queryInstances(currentYearMonth, nowMillis, zoneId)
             }
 
+            loadedDate = today
+            loadedZone = zoneId
+            loadedEvents = events
             val eventDays = CalendarLogic.calculateEventDays(events, currentYearMonth, zoneId)
             val monthData = CalendarLogic.buildMonthData(currentYearMonth, today, locale, eventDays)
             val nextEvent = CalendarLogic.selectNextEvent(events, nowMillis)
@@ -156,7 +180,6 @@ class CalendarRepository(
             _uiState.value = CalendarAgendaUiState.PermissionRequired()
         } catch (e: Exception) {
             Log.e(tag, "Error querying calendar provider", e)
-            val fallbackMonthData = CalendarLogic.buildMonthData(currentYearMonth, today, locale, emptySet())
             _uiState.value = CalendarAgendaUiState.Error(
                 message = e.localizedMessage ?: "Failed to read calendar data"
             )
@@ -180,7 +203,7 @@ class CalendarRepository(
             .toEpochMilli()
 
         // Cover the month range plus a 30-day upcoming horizon for upcoming events
-        val queryStart = minOf(startOfMonthMillis, nowMillis)
+        val queryStart = minOf(startOfMonthMillis, yearMonth.atDay(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli())
         val queryEnd = maxOf(endOfMonthMillis, nowMillis + 30L * 24 * 60 * 60 * 1000)
 
         val projection = arrayOf(
@@ -214,9 +237,8 @@ class CalendarRepository(
             val allDayCol = c.getColumnIndex(CalendarContract.Instances.ALL_DAY)
 
             val items = mutableListOf<CalendarEventItem>()
-            val maxEvents = 100
 
-            while (c.moveToNext() && items.size < maxEvents) {
+            while (c.moveToNext()) {
                 val rawId = if (eventIdCol != -1) c.getLong(eventIdCol) else if (idCol != -1) c.getLong(idCol) else 0L
                 val rawTitle = if (titleCol != -1) c.getString(titleCol) else null
                 val begin = if (beginCol != -1) c.getLong(beginCol) else 0L
@@ -228,8 +250,8 @@ class CalendarRepository(
                         CalendarEventItem(
                             id = rawId,
                             title = rawTitle?.trim().orEmpty(),
-                            startMillis = begin,
-                            endMillis = if (end >= begin) end else begin,
+                            startMillis = CalendarLogic.providerTimeToLocalMillis(begin, allDay, zoneId),
+                            endMillis = CalendarLogic.providerTimeToLocalMillis(maxOf(begin, end), allDay, zoneId),
                             isAllDay = allDay
                         )
                     )

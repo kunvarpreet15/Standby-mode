@@ -17,6 +17,11 @@ object WeatherLogic {
     /**
      * Determines whether a cached forecast is still fresh.
      */
+    fun refreshDelayMillis(updatedAt: Long?, now: Long): Long {
+        if (updatedAt == null || !isCacheFresh(updatedAt, now)) return CACHE_EXPIRY_MILLIS
+        return CACHE_EXPIRY_MILLIS - (now - updatedAt)
+    }
+
     fun isCacheFresh(lastUpdatedMillis: Long, currentMillis: Long): Boolean {
         if (lastUpdatedMillis <= 0L || currentMillis < lastUpdatedMillis) return false
         return (currentMillis - lastUpdatedMillis) < CACHE_EXPIRY_MILLIS

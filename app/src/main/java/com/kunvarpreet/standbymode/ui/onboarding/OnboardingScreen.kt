@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -65,6 +66,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.kunvarpreet.standbymode.core.dream.DreamPolicy
 import com.kunvarpreet.standbymode.core.onboarding.OnboardingPolicy
 import com.kunvarpreet.standbymode.core.onboarding.OnboardingStep
 import com.kunvarpreet.standbymode.core.preferences.UserClockPreferences
@@ -120,17 +122,26 @@ fun OnboardingScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    var notificationDenied by rememberSaveable { mutableStateOf(false) }
+    var calendarDenied by rememberSaveable { mutableStateOf(false) }
+    fun openAppSettings() {
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            android.net.Uri.fromParts("package", context.packageName, null)))
+    }
+
     // Permission request launchers
     val notificationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasNotificationPermission = granted
+        notificationDenied = !granted
     }
 
     val calendarLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasCalendarPermission = granted
+        calendarDenied = !granted
     }
 
     // Context-aware Back navigation
@@ -179,7 +190,7 @@ fun OnboardingScreen(
                         onClick = onCompleteOnboarding,
                         border = BorderStroke(0.5.dp, StandByBorder),
                         shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.height(36.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text(
                             text = "Skip",
@@ -238,11 +249,13 @@ fun OnboardingScreen(
                                     hasNotificationPermission = hasNotificationPermission,
                                     hasCalendarPermission = hasCalendarPermission,
                                     hasMediaAccess = hasMediaAccess,
+                                    notificationDenied = notificationDenied,
+                                    calendarDenied = calendarDenied,
                                     onRequestNotificationPermission = {
-                                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        if (notificationDenied) openAppSettings() else notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     },
                                     onRequestCalendarPermission = {
-                                        calendarLauncher.launch(Manifest.permission.READ_CALENDAR)
+                                        if (calendarDenied) openAppSettings() else calendarLauncher.launch(Manifest.permission.READ_CALENDAR)
                                     },
                                     onOpenMediaAccessSettings = {
                                         val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
@@ -293,7 +306,7 @@ fun OnboardingScreen(
                                 if (prev != null) currentStepIndex = prev.stepIndex
                             },
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.height(48.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text(
                                 text = "Back",
@@ -312,7 +325,7 @@ fun OnboardingScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = accentColor),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .semantics { contentDescription = "Get Started button" }
                         ) {
                             Text(
@@ -331,7 +344,7 @@ fun OnboardingScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = accentColor),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .semantics { contentDescription = "Next button" }
                         ) {
                             Text(
@@ -433,7 +446,7 @@ private fun ChargingOrientationStepContent(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Activates StandByMode when connected to power horizontally; dismisses when picked up upright or unplugged.",
+                        text = "Shows the open clock full screen when the phone is charging in landscape.",
                         color = StandByTextMuted,
                         fontSize = 13.sp
                     )
@@ -456,11 +469,15 @@ private fun ChargingOrientationStepContent(
                     .padding(12.dp)
             ) {
                 Text(
-                    text = "Android Notice: Under modern Android security restrictions, when StandByMode is in the background, power connection alerts you with a notification that you tap to open.",
+                    text = "To show the clock automatically, select StandByMode as your Android screen saver, choose While charging, and let the screen time out.",
                     color = StandByTextMuted,
                     fontSize = 12.sp,
                     lineHeight = 16.sp
                 )
+            }
+            val context = LocalContext.current
+            OutlinedButton(onClick = { DreamPolicy.openDreamSettingsSafely(context) }) {
+                Text("Open screen saver settings")
             }
         }
     }
@@ -546,6 +563,8 @@ private fun PermissionsIntegrationsStepContent(
     hasNotificationPermission: Boolean,
     hasCalendarPermission: Boolean,
     hasMediaAccess: Boolean,
+    notificationDenied: Boolean,
+    calendarDenied: Boolean,
     onRequestNotificationPermission: () -> Unit,
     onRequestCalendarPermission: () -> Unit,
     onOpenMediaAccessSettings: () -> Unit
@@ -570,7 +589,7 @@ private fun PermissionsIntegrationsStepContent(
         title = "Charging Notifications",
         description = "Allows non-disruptive notifications when power connects so you can tap to enter StandByMode.",
         isGranted = hasNotificationPermission,
-        actionLabel = "Allow",
+        actionLabel = if (notificationDenied) "Open settings" else "Allow",
         accentColor = accentColor,
         onAction = onRequestNotificationPermission
     )
@@ -581,7 +600,7 @@ private fun PermissionsIntegrationsStepContent(
         title = "Calendar & Agenda Widget",
         description = "Display upcoming events and a month grid directly in your Duo Layout widget stack.",
         isGranted = hasCalendarPermission,
-        actionLabel = "Allow",
+        actionLabel = if (calendarDenied) "Open settings" else "Allow",
         accentColor = accentColor,
         onAction = onRequestCalendarPermission
     )
@@ -726,10 +745,9 @@ private fun PermissionRowCard(
             .padding(14.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
+            androidx.compose.foundation.layout.FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
                     text = title,
@@ -749,7 +767,7 @@ private fun PermissionRowCard(
                     OutlinedButton(
                         onClick = onAction,
                         shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.height(34.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text(
                             text = actionLabel,

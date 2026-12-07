@@ -102,8 +102,14 @@ object CalendarLogic {
     }
 
     /**
-     * Determines which days of the given month contain at least one event occurrence.
+     * Android stores all-day boundaries at UTC midnight. Interpret the date in the display zone.
      */
+    fun providerTimeToLocalMillis(millis: Long, allDay: Boolean, zone: ZoneId): Long {
+        if (!allDay) return millis
+        val date = Instant.ofEpochMilli(millis).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+        return date.atStartOfDay(zone).toInstant().toEpochMilli()
+    }
+
     fun calculateEventDays(
         events: List<CalendarEventItem>,
         yearMonth: YearMonth,
@@ -118,11 +124,10 @@ object CalendarLogic {
             val startDate = Instant.ofEpochMilli(event.startMillis).atZone(zoneId).toLocalDate()
             val endDate = Instant.ofEpochMilli(effectiveEnd).atZone(zoneId).toLocalDate()
 
-            var curr = startDate
-            while (!curr.isAfter(endDate)) {
-                if (curr.year == yearMonth.year && curr.month == yearMonth.month) {
-                    result.add(curr.dayOfMonth)
-                }
+            var curr = maxOf(startDate, yearMonth.atDay(1))
+            val last = minOf(endDate, yearMonth.atEndOfMonth())
+            while (!curr.isAfter(last)) {
+                result.add(curr.dayOfMonth)
                 curr = curr.plusDays(1)
             }
         }
@@ -165,12 +170,8 @@ object CalendarLogic {
         locale: Locale,
         zoneId: ZoneId
     ): String {
-        if (event.isOngoing) {
-            return "In progress"
-        }
-        if (event.isAllDay) {
-            return "All day"
-        }
+        if (event.isAllDay) return "All day"
+        if (event.isOngoing) return "In progress"
 
         val eventZdt = Instant.ofEpochMilli(event.startMillis).atZone(zoneId)
         val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
