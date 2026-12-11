@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 class BurnInProtectionPolicyTest {
@@ -74,11 +75,11 @@ class BurnInProtectionPolicyTest {
         for (offset in BurnInProtectionPolicy.SHIFT_SEQUENCE) {
             assertTrue(
                 "X offset (${offset.xDp}) must not exceed maximum displacement ($maxBound dp)",
-                Math.abs(offset.xDp) <= maxBound
+                abs(offset.xDp) <= maxBound
             )
             assertTrue(
                 "Y offset (${offset.yDp}) must not exceed maximum displacement ($maxBound dp)",
-                Math.abs(offset.yDp) <= maxBound
+                abs(offset.yDp) <= maxBound
             )
         }
 
@@ -89,8 +90,8 @@ class BurnInProtectionPolicyTest {
                 instant = Instant.ofEpochSecond(currentEpoch),
                 isEnabled = true
             )
-            assertTrue(Math.abs(offset.xDp) <= maxBound)
-            assertTrue(Math.abs(offset.yDp) <= maxBound)
+            assertTrue(abs(offset.xDp) <= maxBound)
+            assertTrue(abs(offset.yDp) <= maxBound)
             currentEpoch += 300L
         }
     }
@@ -117,8 +118,8 @@ class BurnInProtectionPolicyTest {
         // Negative epoch seconds (before 1970)
         val pre1970 = Instant.ofEpochSecond(-1200L)
         val offsetPre1970 = BurnInProtectionPolicy.calculateOffset(pre1970, isEnabled = true)
-        assertTrue(Math.abs(offsetPre1970.xDp) <= BurnInProtectionPolicy.MAX_DISPLACEMENT_DP)
-        assertTrue(Math.abs(offsetPre1970.yDp) <= BurnInProtectionPolicy.MAX_DISPLACEMENT_DP)
+        assertTrue(abs(offsetPre1970.xDp) <= BurnInProtectionPolicy.MAX_DISPLACEMENT_DP)
+        assertTrue(abs(offsetPre1970.yDp) <= BurnInProtectionPolicy.MAX_DISPLACEMENT_DP)
 
         // Epoch zero (1970-01-01 00:00:00)
         val epochZero = Instant.ofEpochSecond(0L)
@@ -128,8 +129,8 @@ class BurnInProtectionPolicyTest {
         // Far future epoch (e.g. year 2040)
         val farFuture = Instant.ofEpochSecond(2208988800L)
         val offsetFuture = BurnInProtectionPolicy.calculateOffset(farFuture, isEnabled = true)
-        assertTrue(Math.abs(offsetFuture.xDp) <= BurnInProtectionPolicy.MAX_DISPLACEMENT_DP)
-        assertTrue(Math.abs(offsetFuture.yDp) <= BurnInProtectionPolicy.MAX_DISPLACEMENT_DP)
+        assertTrue(abs(offsetFuture.xDp) <= BurnInProtectionPolicy.MAX_DISPLACEMENT_DP)
+        assertTrue(abs(offsetFuture.yDp) <= BurnInProtectionPolicy.MAX_DISPLACEMENT_DP)
     }
 
     @Test

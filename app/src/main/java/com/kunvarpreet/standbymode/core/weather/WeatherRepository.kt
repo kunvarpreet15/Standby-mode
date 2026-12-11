@@ -162,7 +162,7 @@ class WeatherRepository(
     private fun scheduleRefresh(updatedAt: Long?) {
         refreshTimer?.cancel()
         refreshTimer = scope.launch {
-            kotlinx.coroutines.delay(WeatherLogic.refreshDelayMillis(updatedAt, System.currentTimeMillis()))
+            kotlinx.coroutines.delay(WeatherLogic.refreshDelayMillis(updatedAt, System.currentTimeMillis()).milliseconds)
             refresh()
         }
     }

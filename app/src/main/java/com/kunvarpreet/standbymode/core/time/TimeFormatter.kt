@@ -23,7 +23,7 @@ object TimeFormatter {
         val minute = zonedDateTime.minute
         val second = zonedDateTime.second
 
-        val (hoursString, amPmString) = if (is24Hour) {
+        val [hoursString, amPmString] = if (is24Hour) {
             String.format(locale, "%02d", hour24) to null
         } else {
             val hour12 = when (val h = hour24 % 12) {

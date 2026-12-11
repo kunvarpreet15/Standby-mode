@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.kunvarpreet.standbymode.core.time.timeFlow
 import kotlinx.coroutines.delay
 import java.time.ZoneId
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun BedsideBrightness(
@@ -59,7 +60,7 @@ fun BedsideBrightness(
     var brightUntil by remember(night) { mutableLongStateOf(0L) }
     LaunchedEffect(brightUntil) {
         if (brightUntil > 0) {
-            delay((brightUntil - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+            delay((brightUntil - SystemClock.elapsedRealtime()).coerceAtLeast(0).milliseconds)
             brightUntil = 0
         }
     }

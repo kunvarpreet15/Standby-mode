@@ -168,7 +168,7 @@ object MediaSessionPolicy {
     // Maps raw playback data into immutable MediaPlaybackInfo.
     fun mapPlaybackInfo(raw: RawPlaybackData?): MediaPlaybackInfo? {
         if (raw == null) return null
-        val (canPlayPause, canSkipPrev, canSkipNext) = resolveActions(raw.isPlaying, raw.actionsBitmask)
+        val [canPlayPause, canSkipPrev, canSkipNext] = resolveActions(raw.isPlaying, raw.actionsBitmask)
         val canSeek = canSeek(
             actionsBitmask = raw.actionsBitmask,
             durationMillis = raw.durationMillis,

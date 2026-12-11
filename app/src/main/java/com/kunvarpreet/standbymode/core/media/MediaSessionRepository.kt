@@ -256,7 +256,7 @@ class MediaSessionRepository(private val context: Context) {
             val controller = selectedController ?: return
             val playbackState = controller.playbackState ?: return
             val isPlaying = playbackState.state == PlaybackState.STATE_PLAYING
-            val (canPlayPause, _, _) = MediaSessionPolicy.resolveActions(isPlaying, playbackState.actions)
+            val [canPlayPause, _, _] = MediaSessionPolicy.resolveActions(isPlaying, playbackState.actions)
             if (!canPlayPause) {
                 Log.d("MediaSessionRepo", "playPause ignored: action not supported by session")
                 return
@@ -277,7 +277,7 @@ class MediaSessionRepository(private val context: Context) {
             val controller = selectedController ?: return
             val playbackState = controller.playbackState ?: return
             val isPlaying = playbackState.state == PlaybackState.STATE_PLAYING
-            val (_, canSkipPrevious, _) = MediaSessionPolicy.resolveActions(isPlaying, playbackState.actions)
+            val [_, canSkipPrevious, _] = MediaSessionPolicy.resolveActions(isPlaying, playbackState.actions)
             if (!canSkipPrevious) {
                 Log.d("MediaSessionRepo", "skipToPrevious ignored: action not supported by session")
                 return
@@ -294,7 +294,7 @@ class MediaSessionRepository(private val context: Context) {
             val controller = selectedController ?: return
             val playbackState = controller.playbackState ?: return
             val isPlaying = playbackState.state == PlaybackState.STATE_PLAYING
-            val (_, _, canSkipNext) = MediaSessionPolicy.resolveActions(isPlaying, playbackState.actions)
+            val [_, _, canSkipNext] = MediaSessionPolicy.resolveActions(isPlaying, playbackState.actions)
             if (!canSkipNext) {
                 Log.d("MediaSessionRepo", "skipToNext ignored: action not supported by session")
                 return

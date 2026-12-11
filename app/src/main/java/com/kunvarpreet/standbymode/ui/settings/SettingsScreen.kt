@@ -73,9 +73,9 @@ import com.kunvarpreet.standbymode.ui.theme.StandByTextPrimary
  */
 @Composable
 fun SettingsScreen(
+    modifier: Modifier = Modifier,
     overnightControls: @Composable () -> Unit = {},
     clockTargetSelector: @Composable () -> Unit = {},
-    modifier: Modifier = Modifier,
     preferences: UserClockPreferences,
     formattedTime: FormattedTime,
     onClockFaceChanged: (ClockFaceType) -> Unit,

@@ -127,7 +127,7 @@ class MediaSessionPolicyTest {
 
     @Test
     fun resolveActions_emptyActions_allControlsDisabled() {
-        val (canPlayPause, canSkipPrev, canSkipNext) = MediaSessionPolicy.resolveActions(
+        val [canPlayPause, canSkipPrev, canSkipNext] = MediaSessionPolicy.resolveActions(
             isPlaying = false,
             actionsBitmask = 0L
         )
@@ -140,10 +140,10 @@ class MediaSessionPolicyTest {
     fun resolveActions_playAction_enabledOnlyWhenPaused() {
         val actions = PlaybackActions.ACTION_PLAY
 
-        val (canPlayWhenPaused, _, _) = MediaSessionPolicy.resolveActions(isPlaying = false, actionsBitmask = actions)
+        val [canPlayWhenPaused, _, _] = MediaSessionPolicy.resolveActions(isPlaying = false, actionsBitmask = actions)
         assertTrue(canPlayWhenPaused)
 
-        val (canPlayWhenPlaying, _, _) = MediaSessionPolicy.resolveActions(isPlaying = true, actionsBitmask = actions)
+        val [canPlayWhenPlaying, _, _] = MediaSessionPolicy.resolveActions(isPlaying = true, actionsBitmask = actions)
         assertFalse(canPlayWhenPlaying)
     }
 
@@ -151,10 +151,10 @@ class MediaSessionPolicyTest {
     fun resolveActions_pauseAction_enabledOnlyWhenPlaying() {
         val actions = PlaybackActions.ACTION_PAUSE
 
-        val (canPauseWhenPlaying, _, _) = MediaSessionPolicy.resolveActions(isPlaying = true, actionsBitmask = actions)
+        val [canPauseWhenPlaying, _, _] = MediaSessionPolicy.resolveActions(isPlaying = true, actionsBitmask = actions)
         assertTrue(canPauseWhenPlaying)
 
-        val (canPauseWhenPaused, _, _) = MediaSessionPolicy.resolveActions(isPlaying = false, actionsBitmask = actions)
+        val [canPauseWhenPaused, _, _] = MediaSessionPolicy.resolveActions(isPlaying = false, actionsBitmask = actions)
         assertFalse(canPauseWhenPaused)
     }
 
@@ -162,28 +162,28 @@ class MediaSessionPolicyTest {
     fun resolveActions_toggleAction_enabledInBothStates() {
         val actions = PlaybackActions.ACTION_PLAY_PAUSE
 
-        val (pausedToggle, _, _) = MediaSessionPolicy.resolveActions(isPlaying = false, actionsBitmask = actions)
+        val [pausedToggle, _, _] = MediaSessionPolicy.resolveActions(isPlaying = false, actionsBitmask = actions)
         assertTrue(pausedToggle)
 
-        val (playingToggle, _, _) = MediaSessionPolicy.resolveActions(isPlaying = true, actionsBitmask = actions)
+        val [playingToggle, _, _] = MediaSessionPolicy.resolveActions(isPlaying = true, actionsBitmask = actions)
         assertTrue(playingToggle)
     }
 
     @Test
     fun resolveActions_skipPreviousAndNext_independentFlags() {
         val prevOnly = PlaybackActions.ACTION_SKIP_TO_PREVIOUS
-        val (prevPlay, canPrev, canNext1) = MediaSessionPolicy.resolveActions(isPlaying = false, actionsBitmask = prevOnly)
+        val [prevPlay, canPrev, canNext1] = MediaSessionPolicy.resolveActions(isPlaying = false, actionsBitmask = prevOnly)
         assertFalse(prevPlay)
         assertTrue(canPrev)
         assertFalse(canNext1)
 
         val nextOnly = PlaybackActions.ACTION_SKIP_TO_NEXT
-        val (_, canPrev2, canNext2) = MediaSessionPolicy.resolveActions(isPlaying = false, actionsBitmask = nextOnly)
+        val [_, canPrev2, canNext2] = MediaSessionPolicy.resolveActions(isPlaying = false, actionsBitmask = nextOnly)
         assertFalse(canPrev2)
         assertTrue(canNext2)
 
         val both = PlaybackActions.ACTION_SKIP_TO_PREVIOUS or PlaybackActions.ACTION_SKIP_TO_NEXT
-        val (_, canPrevBoth, canNextBoth) = MediaSessionPolicy.resolveActions(isPlaying = false, actionsBitmask = both)
+        val [_, canPrevBoth, canNextBoth] = MediaSessionPolicy.resolveActions(isPlaying = false, actionsBitmask = both)
         assertTrue(canPrevBoth)
         assertTrue(canNextBoth)
     }
