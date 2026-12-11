@@ -4,6 +4,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -43,6 +44,7 @@ fun DuoWidgetStackView(
     isNightMode: Boolean,
     modifier: Modifier = Modifier,
     indicatorAlignment: Alignment = Alignment.CenterEnd,
+    isPortrait: Boolean = false,
     content: @Composable (WidgetInstanceConfig) -> Unit
 ) {
     val edit = rememberUpdatedState(onEdit)
@@ -66,6 +68,9 @@ fun DuoWidgetStackView(
         }
     }
     val currentWidget = availableWidgets.getOrElse(pagerState.currentPage) { availableWidgets[selectedIndex] }
+    val editButtonSize = 48.dp
+    // Clear the widget cards' 16 dp outer padding and rounded corners.
+    val editButtonInset = if (isPortrait) 28.dp else 0.dp
 
     Box(
         modifier = paneModifier
@@ -90,8 +95,18 @@ fun DuoWidgetStackView(
         }
 
         // Keep both edit actions clear of the dashboard pager controls at bottom center.
-        val editAlignment = if (pane.paneId == PaneConfig.PANE_LEFT) Alignment.BottomStart else Alignment.BottomEnd
-        IconButton(onClick = onEdit, modifier = Modifier.align(editAlignment)) {
+        val editAlignment = when {
+            isPortrait -> Alignment.BottomEnd
+            pane.paneId == PaneConfig.PANE_LEFT -> Alignment.BottomStart
+            else -> Alignment.BottomEnd
+        }
+        IconButton(
+            onClick = onEdit,
+            modifier = Modifier
+                .align(editAlignment)
+                .padding(end = editButtonInset, bottom = editButtonInset)
+                .size(editButtonSize)
+        ) {
             Icon(Icons.Default.Edit, contentDescription = "Edit ${paneLabel.lowercase()}", tint = accentColor)
         }
 
