@@ -1,8 +1,11 @@
 package com.kunvarpreet.standbymode.ui.duo
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -14,13 +17,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.kunvarpreet.standbymode.core.configuration.ClockAppearanceConfig
+import com.kunvarpreet.standbymode.core.configuration.ClockSize
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfileRepository
 import com.kunvarpreet.standbymode.core.configuration.PaneConfig
 import com.kunvarpreet.standbymode.core.configuration.WidgetInstanceConfig
 import com.kunvarpreet.standbymode.core.preferences.ClockFaceType
+import com.kunvarpreet.standbymode.core.time.FormattedTime
 import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
 import com.kunvarpreet.standbymode.ui.settings.AccentColorPicker
 import com.kunvarpreet.standbymode.ui.settings.ClockFaceSelector
@@ -73,7 +80,10 @@ internal fun PaneEditor(
         title = { Text(if (id == PaneConfig.PANE_LEFT) "Edit pane 1" else "Edit pane 2") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     pane.widgets.forEachIndexed { index, widget ->
                         FilterChip(
                             selected = widget.instanceId == active?.instanceId,
@@ -82,7 +92,10 @@ internal fun PaneEditor(
                         )
                     }
                 }
-                FlowRow {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     TextButton(onClick = { adding = true }) { Text("Add widget") }
                     if (active != null) {
                         TextButton(onClick = { replacing = active.instanceId }) { Text("Replace") }
@@ -116,6 +129,50 @@ private fun ClockEditor(
     val color = appearance.accentColor.color
     Text("Clock face")
     ClockFaceSelector(appearance.clockFaceType, color, { face -> update { it.copy(clockFaceType = face) } })
+    Box(
+        modifier = Modifier.fillMaxWidth().height(96.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        DuoClockFace(
+            appearance = appearance,
+            formattedTime = FormattedTime(
+                hours = if (appearance.use24HourFormat) "22" else "10",
+                minutes = "08",
+                seconds = if (appearance.showSeconds) "36" else null,
+                amPm = if (appearance.use24HourFormat) null else "PM",
+                formattedDate = ""
+            ),
+            accentColor = color
+        )
+    }
+    if (appearance.clockFaceType != ClockFaceType.ANALOG) {
+        Text("Clock font")
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            ClockAppearanceConfig.SUPPORTED_FONTS.forEach { font ->
+                FilterChip(
+                    selected = appearance.fontFamily == font,
+                    onClick = { update { it.copy(fontFamily = font) } },
+                    label = { Text(font, fontFamily = duoClockFontFamily(font)) }
+                )
+            }
+        }
+    }
+    Text("Clock size")
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        ClockSize.entries.forEach { size ->
+            FilterChip(
+                selected = appearance.size == size,
+                onClick = { update { it.copy(size = size) } },
+                label = { Text(size.name.lowercase().replaceFirstChar { it.titlecase() }) }
+            )
+        }
+    }
     Text("Clock color")
     AccentColorPicker(appearance.accentColor, { accent -> update { it.copy(accentColor = accent) } })
     if (appearance.clockFaceType != ClockFaceType.ANALOG) {
@@ -128,4 +185,15 @@ private fun ClockEditor(
     }
     SettingsToggleRow("Show date", appearance.showDateCapsule,
         { enabled -> update { it.copy(showDateCapsule = enabled) } }, accentColor = color)
+}
+
+private val condensedClockFont = FontFamily(
+    android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL)
+)
+
+internal fun duoClockFontFamily(font: String): FontFamily = when (font) {
+    ClockAppearanceConfig.SERIF_FONT -> FontFamily.Serif
+    ClockAppearanceConfig.MONOSPACE_FONT -> FontFamily.Monospace
+    ClockAppearanceConfig.CONDENSED_FONT -> condensedClockFont
+    else -> FontFamily.SansSerif
 }

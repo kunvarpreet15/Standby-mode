@@ -363,6 +363,7 @@ fun DuoWidgetRenderer(
             val appearance = widget.clockAppearance ?: ClockAppearanceConfig()
             DuoClockPane(
                 preferences = appearance.applyTo(preferences),
+                appearance = appearance,
                 formattedTime = TimeFormatter.format(formattedTime.timestamp,
                     is24Hour = appearance.use24HourFormat, showSeconds = appearance.showSeconds),
                 batteryState = batteryState,
@@ -437,7 +438,8 @@ fun DuoClockPane(
     formattedTime: FormattedTime,
     batteryState: BatteryState,
     palette: ClockThemePalette,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    appearance: ClockAppearanceConfig = ClockAppearanceConfig()
 ) {
     Box(
         modifier = modifier
@@ -479,43 +481,62 @@ fun DuoClockPane(
                 .padding(top = if (hasTopPills) 28.dp else 0.dp),
             contentAlignment = Alignment.Center
         ) {
-            when (preferences.clockFace) {
-                ClockFaceType.BOLD_DIGITAL -> {
-                    BoldDigitalClockView(
-                        hours = formattedTime.hours,
-                        minutes = formattedTime.minutes,
-                        seconds = if (preferences.showSeconds) formattedTime.seconds else null,
-                        amPm = formattedTime.amPm,
-                        accentColor = palette.accentColor,
-                        isNightMode = preferences.isNightModeEnabled,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                ClockFaceType.ANALOG -> {
-                    val hourInt = formattedTime.hours.toIntOrNull() ?: 0
-                    val minInt = formattedTime.minutes.toIntOrNull() ?: 0
-                    val secInt = formattedTime.seconds?.toIntOrNull()
+            DuoClockFace(
+                appearance = appearance,
+                formattedTime = formattedTime,
+                accentColor = palette.accentColor,
+                isNightMode = preferences.isNightModeEnabled
+            )
+        }
+    }
+}
 
-                    AnalogClockDialView(
-                        hours = hourInt,
-                        minutes = minInt,
-                        seconds = secInt,
-                        showSeconds = preferences.showSeconds,
-                        accentColor = palette.accentColor,
-                        isNightMode = preferences.isNightModeEnabled,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                ClockFaceType.RETRO_FLIP -> {
-                    RetroFlipClockView(
-                        textColor = palette.accentColor,
-                        hours = formattedTime.hours,
-                        minutes = formattedTime.minutes,
-                        isNightMode = preferences.isNightModeEnabled,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
+@Composable
+internal fun DuoClockFace(
+    appearance: ClockAppearanceConfig,
+    formattedTime: FormattedTime,
+    accentColor: Color,
+    isNightMode: Boolean = false
+) {
+    val modifier = Modifier.fillMaxSize(appearance.size.fraction)
+    val fontFamily = duoClockFontFamily(appearance.fontFamily)
+    when (appearance.clockFaceType) {
+        ClockFaceType.BOLD_DIGITAL -> {
+            BoldDigitalClockView(
+                hours = formattedTime.hours,
+                minutes = formattedTime.minutes,
+                seconds = if (appearance.showSeconds) formattedTime.seconds else null,
+                amPm = formattedTime.amPm,
+                accentColor = accentColor,
+                isNightMode = isNightMode,
+                modifier = modifier,
+                fontFamily = fontFamily
+            )
+        }
+        ClockFaceType.ANALOG -> {
+            val hourInt = formattedTime.hours.toIntOrNull() ?: 0
+            val minInt = formattedTime.minutes.toIntOrNull() ?: 0
+            val secInt = formattedTime.seconds?.toIntOrNull()
+
+            AnalogClockDialView(
+                hours = hourInt,
+                minutes = minInt,
+                seconds = secInt,
+                showSeconds = appearance.showSeconds,
+                accentColor = accentColor,
+                isNightMode = isNightMode,
+                modifier = modifier
+            )
+        }
+        ClockFaceType.RETRO_FLIP -> {
+            RetroFlipClockView(
+                textColor = accentColor,
+                hours = formattedTime.hours,
+                minutes = formattedTime.minutes,
+                isNightMode = isNightMode,
+                modifier = modifier,
+                fontFamily = fontFamily
+            )
         }
     }
 }

@@ -34,6 +34,19 @@ class DisplayProfileSerializerTest {
     }
 
     @Test
+    fun deserialize_defaultsAnAbsentSizeAndUnsupportedTypography() {
+        val original = DisplayProfile.createDefaultProfile()
+        val json = DisplayProfileSerializer.serializeProfile(original)
+        val withoutSize = json.replace(""","size":"STANDARD"""", "")
+        val unsupported = json.replace("STANDARD", "FUTURE_SIZE").replace("Default", "FUTURE_FONT")
+
+        for (saved in listOf(withoutSize, unsupported)) {
+            val restored = DisplayProfileSerializer.deserializeProfile(saved)
+            assertEquals(original.panes, restored.panes)
+        }
+    }
+
+    @Test
     fun deserialize_nullOrEmptyInput_returnsDefaultProfile() {
         val fromNull = DisplayProfileSerializer.deserializeProfile(null)
         assertNotNull(fromNull)

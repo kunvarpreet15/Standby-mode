@@ -89,14 +89,28 @@ class DuoProfilePersistenceTest {
         val secondClock = WidgetInstanceConfig(instanceId = "another-clock", widgetType = DuoWidgetType.CLOCK)
         repo.addWidgetToPane(left.paneId, secondClock)
         repo.selectWidget(left.paneId, secondClock.instanceId)
-        repo.updateWidgetClockAppearance(left.paneId, secondClock.instanceId) { it.copy(showSeconds = true) }
-        repo.selectWidget(right.paneId, right.widgets[1].instanceId)
+        val leftAppearance = secondClock.clockAppearance!!.copy(
+            showSeconds = true,
+            fontFamily = ClockAppearanceConfig.SERIF_FONT,
+            size = ClockSize.COMPACT
+        )
+        val rightClock = right.widgets.single { it.widgetType == DuoWidgetType.CLOCK }
+        val rightAppearance = leftAppearance.copy(
+            fontFamily = ClockAppearanceConfig.MONOSPACE_FONT,
+            size = ClockSize.MEDIUM
+        )
+        repo.updateWidgetClockAppearance(left.paneId, secondClock.instanceId, leftAppearance)
+        repo.selectWidget(right.paneId, rightClock.instanceId)
+        repo.updateWidgetClockAppearance(right.paneId, rightClock.instanceId, rightAppearance)
         repo.reorderPaneWidgets(left.paneId, listOf(secondClock.instanceId))
         val edited = repo.profileFlow.first()
-        assertEquals(secondClock.copy(clockAppearance = secondClock.clockAppearance!!.copy(showSeconds = true)),
+        assertEquals(secondClock.copy(clockAppearance = leftAppearance),
             edited.getPane(left.paneId)!!.activeWidget)
         assertEquals(left.activeWidget, edited.getPane(left.paneId)!!.widgets[1])
-        assertEquals(right.widgets[1], edited.getPane(right.paneId)!!.activeWidget)
+        assertEquals(rightClock.copy(clockAppearance = rightAppearance),
+            edited.getPane(right.paneId)!!.activeWidget)
+        assertEquals(edited, DisplayProfileRepository(store).profileFlow.first())
+        assertEquals(ClockFaceType.ANALOG.name, store.data.first()[stringPreferencesKey("clock_face")])
         store.edit { it[stringPreferencesKey("clock_face")] = ClockFaceType.RETRO_FLIP.name }
         job.cancelAndJoin()
 

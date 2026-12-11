@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.kunvarpreet.standbymode.core.time.FlipClockExtractor
@@ -38,7 +39,8 @@ fun RetroFlipClockView(
     minutes: String,
     cardColor: Color = StandBySurfaceCard,
     textColor: Color = StandByTextPrimary,
-    isNightMode: Boolean = false
+    isNightMode: Boolean = false,
+    fontFamily: FontFamily = FontFamily.SansSerif
 ) {
     val digits = FlipClockExtractor.extractDigits(hours, minutes)
     val colonColor = if (isNightMode) StandByNightTextMuted else StandByTextMuted
@@ -73,7 +75,8 @@ fun RetroFlipClockView(
                 cornerRadius = cornerRadius,
                 cardColor = cardColor,
                 textColor = textColor,
-                isNightMode = isNightMode
+                isNightMode = isNightMode,
+                fontFamily = fontFamily
             )
 
             Spacer(modifier = Modifier.width(gapPair))
@@ -87,7 +90,8 @@ fun RetroFlipClockView(
                 cornerRadius = cornerRadius,
                 cardColor = cardColor,
                 textColor = textColor,
-                isNightMode = isNightMode
+                isNightMode = isNightMode,
+                fontFamily = fontFamily
             )
 
             // Center Colon Divider
@@ -129,7 +133,8 @@ fun RetroFlipClockView(
                 cornerRadius = cornerRadius,
                 cardColor = cardColor,
                 textColor = textColor,
-                isNightMode = isNightMode
+                isNightMode = isNightMode,
+                fontFamily = fontFamily
             )
 
             Spacer(modifier = Modifier.width(gapPair))
@@ -143,7 +148,8 @@ fun RetroFlipClockView(
                 cornerRadius = cornerRadius,
                 cardColor = cardColor,
                 textColor = textColor,
-                isNightMode = isNightMode
+                isNightMode = isNightMode,
+                fontFamily = fontFamily
             )
         }
     }

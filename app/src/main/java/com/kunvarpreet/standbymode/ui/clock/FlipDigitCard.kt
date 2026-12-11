@@ -61,7 +61,8 @@ fun FlipDigitCard(
     cornerRadius: Dp,
     cardColor: Color = StandBySurfaceCard,
     textColor: Color = StandByTextPrimary,
-    isNightMode: Boolean = false
+    isNightMode: Boolean = false,
+    fontFamily: FontFamily = FontFamily.SansSerif
 ) {
     val resolvedCardColor = if (isNightMode) StandByNightSurface else cardColor
     val resolvedTextColor = if (isNightMode) StandByNightText else textColor
@@ -94,7 +95,7 @@ fun FlipDigitCard(
     val textMeasurer = rememberTextMeasurer()
 
     val digitStyle = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = fontFamily,
         fontFeatureSettings = "tnum",
         fontWeight = FontWeight.Bold,
         fontSize = fontSize,

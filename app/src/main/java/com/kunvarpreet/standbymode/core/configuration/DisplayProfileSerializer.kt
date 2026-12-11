@@ -44,6 +44,7 @@ object DisplayProfileSerializer {
                     clockJson.put("clockFaceType", widget.clockAppearance.clockFaceType.name)
                     clockJson.put("accentColor", widget.clockAppearance.accentColor.name)
                     clockJson.put("fontFamily", widget.clockAppearance.fontFamily)
+                    clockJson.put("size", widget.clockAppearance.size.name)
                     clockJson.put("showSeconds", widget.clockAppearance.showSeconds)
                     clockJson.put("showDateCapsule", widget.clockAppearance.showDateCapsule)
                     clockJson.put("use24HourFormat", widget.clockAppearance.use24HourFormat)
@@ -110,7 +111,11 @@ object DisplayProfileSerializer {
                                 clockAppearance = ClockAppearanceConfig(
                                     clockFaceType = ClockFaceType.fromName(cJson.optString("clockFaceType")),
                                     accentColor = AccentColorOption.fromName(cJson.optString("accentColor")),
-                                    fontFamily = cJson.optString("fontFamily", ClockAppearanceConfig.DEFAULT_FONT),
+                                    fontFamily = cJson.optString("fontFamily")
+                                        .takeIf { it in ClockAppearanceConfig.SUPPORTED_FONTS }
+                                        ?: ClockAppearanceConfig.DEFAULT_FONT,
+                                    size = ClockSize.entries.firstOrNull { it.name == cJson.optString("size") }
+                                        ?: ClockSize.STANDARD,
                                     showSeconds = cJson.optBoolean("showSeconds", false),
                                     showDateCapsule = cJson.optBoolean("showDateCapsule", true),
                                     use24HourFormat = cJson.optBoolean("use24HourFormat", false)

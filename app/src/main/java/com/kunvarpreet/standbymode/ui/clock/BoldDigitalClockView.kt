@@ -41,7 +41,8 @@ fun BoldDigitalClockView(
     seconds: String? = null,
     amPm: String? = null,
     accentColor: Color = StandByAccentOrange,
-    isNightMode: Boolean = false
+    isNightMode: Boolean = false,
+    fontFamily: FontFamily = FontFamily.SansSerif
 ) {
     val digitsColor = if (isNightMode) StandByNightText else StandByTextPrimary
     val colonColor = if (isNightMode) StandByNightText else accentColor
@@ -58,7 +59,7 @@ fun BoldDigitalClockView(
             // Landscape layout: Single horizontal row HH:MM
             val calculatedFontSize = min(maxWidth * 0.22f, maxHeight * 0.50f).value.sp
             val digitStyle = TextStyle(
-                fontFamily = FontFamily.SansSerif,
+                fontFamily = fontFamily,
                 fontFeatureSettings = "tnum",
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = calculatedFontSize,
@@ -98,7 +99,7 @@ fun BoldDigitalClockView(
                                 color = amPmColor,
                                 fontSize = (calculatedFontSize.value * 0.18f).sp,
                                 fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.SansSerif,
+                                fontFamily = fontFamily,
                                 letterSpacing = 1.sp
                             )
                         }
@@ -109,7 +110,7 @@ fun BoldDigitalClockView(
                                     color = secondsColor,
                                     fontSize = (calculatedFontSize.value * 0.28f).sp,
                                     fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.SansSerif,
+                                    fontFamily = fontFamily,
                                     fontFeatureSettings = "tnum"
                                 )
                             )
@@ -123,7 +124,7 @@ fun BoldDigitalClockView(
             val calculatedFontSize = min(maxWidth * 0.40f, maxHeight * 0.28f).value.sp
             val calculatedLineHeight = (calculatedFontSize.value * 0.90f).sp
             val digitStyle = TextStyle(
-                fontFamily = FontFamily.SansSerif,
+                fontFamily = fontFamily,
                 fontFeatureSettings = "tnum",
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = calculatedFontSize,
@@ -158,7 +159,7 @@ fun BoldDigitalClockView(
                                 color = amPmColor,
                                 fontSize = (calculatedFontSize.value * 0.18f).sp,
                                 fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.SansSerif,
+                                fontFamily = fontFamily,
                                 letterSpacing = 1.2.sp
                             )
                         }
@@ -172,7 +173,7 @@ fun BoldDigitalClockView(
                                     color = secondsColor,
                                     fontSize = (calculatedFontSize.value * 0.24f).sp,
                                     fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.SansSerif,
+                                    fontFamily = fontFamily,
                                     fontFeatureSettings = "tnum"
                                 )
                             )

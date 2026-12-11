@@ -15,7 +15,8 @@ data class ClockAppearanceConfig(
     val fontFamily: String = DEFAULT_FONT,
     val showSeconds: Boolean = false,
     val showDateCapsule: Boolean = true,
-    val use24HourFormat: Boolean = false
+    val use24HourFormat: Boolean = false,
+    val size: ClockSize = ClockSize.STANDARD
 ) {
     fun applyTo(preferences: UserClockPreferences) = preferences.copy(
         clockFace = clockFaceType,
@@ -33,4 +34,10 @@ data class ClockAppearanceConfig(
 
         val SUPPORTED_FONTS = listOf(DEFAULT_FONT, SERIF_FONT, MONOSPACE_FONT, CONDENSED_FONT)
     }
+}
+
+enum class ClockSize(val fraction: Float) {
+    COMPACT(0.70f),
+    MEDIUM(0.85f),
+    STANDARD(1f)
 }
