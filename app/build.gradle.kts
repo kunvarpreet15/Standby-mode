@@ -24,13 +24,6 @@ android {
                 enable = true
             }
         }
-        create("beta") {
-            initWith(getByName("release"))
-            applicationIdSuffix = ".beta"
-            versionNameSuffix = "-beta"
-            signingConfig = signingConfigs.getByName("debug")
-            matchingFallbacks += "release"
-        }
     }
     splits{
         abi{
