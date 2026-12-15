@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.os.BatteryManager
 import androidx.core.content.ContextCompat
 import com.kunvarpreet.standbymode.R
+import com.kunvarpreet.standbymode.core.activation.AutoActivationPolicy
 import java.util.UUID
 
 /**
@@ -162,11 +163,17 @@ object ChargingNotificationManager {
     /**
      * Checks if the device is currently connected to power using sticky battery broadcast.
      */
-    fun isDeviceCharging(context: Context): Boolean {
+    fun isDeviceCharging(context: Context, wirelessOnly: Boolean): Boolean {
         val batteryStatus: Intent? = context.registerReceiver(
             null,
             IntentFilter(Intent.ACTION_BATTERY_CHANGED)
         )
+        val plugged = batteryStatus?.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1)
+        if (!AutoActivationPolicy.allowsChargingSource(
+                wirelessOnly, plugged == BatteryManager.BATTERY_PLUGGED_WIRELESS
+            )
+        ) return false
+
         val status = batteryStatus?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
         return status == BatteryManager.BATTERY_STATUS_CHARGING ||
                 status == BatteryManager.BATTERY_STATUS_FULL

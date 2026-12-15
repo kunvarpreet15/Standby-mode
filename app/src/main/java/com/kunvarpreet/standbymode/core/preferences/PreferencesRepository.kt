@@ -61,6 +61,7 @@ private object PreferencesKeys {
     val SHOW_PHOTO_FRAME = booleanPreferencesKey("show_photo_frame")
     val PHOTO_FRAME_URIS = stringPreferencesKey("photo_frame_uris")
     val AUTO_ACTIVATE_ON_CHARGE_AND_LANDSCAPE = booleanPreferencesKey("auto_activate_on_charge_and_landscape")
+    val WIRELESS_CHARGING_ONLY = booleanPreferencesKey("wireless_charging_only")
     val IS_ONBOARDING_COMPLETED = booleanPreferencesKey("is_onboarding_completed")
     val LOCK_DEVICE_ON_NOTIFICATION_ACTIVATION = booleanPreferencesKey("lock_device_on_notification_activation")
 }
@@ -110,7 +111,8 @@ private fun readClockPreferences(preferences: Preferences): UserClockPreferences
         photoFrameUris = photoFrameUris,
         autoActivateOnChargeAndLandscape = autoActivateOnChargeAndLandscape,
         isOnboardingCompleted = isOnboardingCompleted,
-        lockDeviceOnNotificationActivation = lockDeviceOnNotificationActivation
+        lockDeviceOnNotificationActivation = lockDeviceOnNotificationActivation,
+        wirelessChargingOnly = preferences[PreferencesKeys.WIRELESS_CHARGING_ONLY] ?: false
     )
 }
 
@@ -140,6 +142,9 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setScheduleEnabled(enabled: Boolean) = safeEdit { it[PreferencesKeys.SCHEDULE] = enabled }
 
     suspend fun setLightSensorEnabled(enabled: Boolean) = safeEdit { it[PreferencesKeys.LIGHT_SENSOR] = enabled }
+
+    suspend fun updateWirelessChargingOnly(enabled: Boolean) =
+        safeEdit { it[PreferencesKeys.WIRELESS_CHARGING_ONLY] = enabled }
 
     suspend fun setScheduleTime(start: Boolean, minute: Int) {
         require(minute in 0 until 1440)

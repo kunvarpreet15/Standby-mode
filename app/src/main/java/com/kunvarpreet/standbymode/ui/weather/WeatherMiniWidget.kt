@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -282,7 +283,7 @@ private fun WeatherPermissionRequiredState(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(130.dp),
+            .heightIn(min = 130.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -329,7 +330,7 @@ private fun WeatherLocationUnavailableState(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(130.dp),
+            .heightIn(min = 130.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -377,7 +378,7 @@ private fun WeatherNoConnectionState(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(130.dp),
+            .heightIn(min = 130.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -424,7 +425,7 @@ private fun WeatherErrorState(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(130.dp),
+            .heightIn(min = 130.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {

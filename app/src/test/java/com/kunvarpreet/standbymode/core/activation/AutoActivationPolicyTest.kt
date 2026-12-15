@@ -19,6 +19,55 @@ import org.junit.Test
  */
 class AutoActivationPolicyTest {
 
+    @Test
+    fun wirelessOnly_filtersForegroundActivationAndBackgroundNotifications() {
+        val sources = listOf(
+            BatteryManager.BATTERY_PLUGGED_WIRELESS,
+            BatteryManager.BATTERY_PLUGGED_USB,
+            BatteryManager.BATTERY_PLUGGED_AC,
+            -1
+        )
+        for (wirelessOnly in listOf(false, true)) {
+            for (source in sources) {
+                val battery = BatteryStateParser.parse(
+                    level = 80, scale = 100, status = BatteryManager.BATTERY_STATUS_FULL, plugged = source
+                )
+                val allowed = AutoActivationPolicy.allowsChargingSource(wirelessOnly, battery.isWirelessPowered)
+                val expected = !wirelessOnly || source == BatteryManager.BATTERY_PLUGGED_WIRELESS
+                assertEquals(expected, allowed)
+                assertEquals(
+                    expected && source != -1,
+                    AutoActivationPolicy.canAutoActivate(
+                        true, battery.isPluggedIn == true, DeviceOrientation.LANDSCAPE, allowed
+                    )
+                )
+                assertEquals(
+                    if (expected) ActivationAction.POST_CHARGING_NOTIFICATION else ActivationAction.NONE,
+                    AutoActivationPolicy.evaluateBackgroundChargingAction(
+                        isAutoActivationEnabled = false,
+                        isChargingNotificationEnabled = true,
+                        isAppInForeground = false,
+                        canPostNotifications = true,
+                        isChargingSourceAllowed = allowed
+                    )
+                )
+            }
+        }
+    }
+
+    @Test
+    fun notificationSession_canOpenInPortrait_andDismissesOnUnplugOrReturnToPortrait() {
+        assertFalse(AutoActivationPolicy.shouldDismissAutoSession(
+            LaunchSource.AUTO_ACTIVATED, true, DeviceOrientation.PORTRAIT, hasReachedLandscape = false
+        ))
+        assertTrue(AutoActivationPolicy.shouldDismissAutoSession(
+            LaunchSource.AUTO_ACTIVATED, false, DeviceOrientation.PORTRAIT, hasReachedLandscape = false
+        ))
+        assertTrue(AutoActivationPolicy.shouldDismissAutoSession(
+            LaunchSource.AUTO_ACTIVATED, true, DeviceOrientation.PORTRAIT, hasReachedLandscape = true
+        ))
+    }
+
     // --- 1. Charging + Landscape Auto-Activation Conditions ---
 
     @Test

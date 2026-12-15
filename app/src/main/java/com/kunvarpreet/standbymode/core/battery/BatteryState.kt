@@ -22,12 +22,14 @@ import kotlin.math.roundToInt
  * @param isCharging True if the device is currently charging or full while plugged in.
  * @param isAvailable True if valid battery percentage data could be retrieved.
  * @param isPluggedIn Whether external power is connected, or null until Android reports it.
+ * @param isWirelessPowered Whether Android reports a wireless power source.
  */
 data class BatteryState(
     val percentage: Int? = null,
     val isCharging: Boolean = false,
     val isAvailable: Boolean = false,
-    val isPluggedIn: Boolean? = null
+    val isPluggedIn: Boolean? = null,
+    val isWirelessPowered: Boolean = false
 ) {
     val formattedPercentage: String
         get() = if (percentage != null) "$percentage%" else ""
@@ -38,6 +40,10 @@ data class BatteryState(
  * Independent of Android UI to allow comprehensive, isolated unit testing.
  */
 object BatteryStateParser {
+
+    fun read(context: Context): BatteryState = parse(
+        context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    )
 
     /**
      * Parses an Intent received from Intent.ACTION_BATTERY_CHANGED.
@@ -79,7 +85,8 @@ object BatteryStateParser {
             percentage = percentage,
             isCharging = isCharging,
             isAvailable = isAvailable,
-            isPluggedIn = isPluggedIn
+            isPluggedIn = isPluggedIn,
+            isWirelessPowered = plugged == BatteryManager.BATTERY_PLUGGED_WIRELESS
         )
     }
 }
@@ -104,11 +111,7 @@ fun rememberBatteryState(
         if (!enabled) {
             mutableStateOf(BatteryState(isAvailable = false))
         } else {
-            val initialIntent = context.registerReceiver(
-                null,
-                IntentFilter(Intent.ACTION_BATTERY_CHANGED)
-            )
-            mutableStateOf(BatteryStateParser.parse(initialIntent))
+            mutableStateOf(BatteryStateParser.read(context))
         }
     }
 
@@ -118,11 +121,7 @@ fun rememberBatteryState(
         }
 
         // Refresh latest sticky intent immediately upon entering active subscription
-        val stickyIntent = context.registerReceiver(
-            null,
-            IntentFilter(Intent.ACTION_BATTERY_CHANGED)
-        )
-        batteryState = BatteryStateParser.parse(stickyIntent)
+        batteryState = BatteryStateParser.read(context)
 
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, intent: Intent?) {

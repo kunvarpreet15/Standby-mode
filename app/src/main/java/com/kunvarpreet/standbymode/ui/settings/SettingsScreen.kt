@@ -86,6 +86,7 @@ fun SettingsScreen(
     onNightModeChanged: (Boolean) -> Unit,
     onShowChargingNotificationChanged: (Boolean) -> Unit,
     onAutoActivateChanged: (Boolean) -> Unit = {},
+    onWirelessChargingOnlyChanged: (Boolean) -> Unit = {},
     onLockDeviceOnNotificationActivationChanged: (Boolean) -> Unit = {},
     onBurnInProtectionChanged: (Boolean) -> Unit = {},
     onKeepScreenAwakeChanged: (Boolean) -> Unit = {},
@@ -183,7 +184,7 @@ fun SettingsScreen(
                 showPermissionExplanationDialog = true
             } else {
                 onShowChargingNotificationChanged(true)
-                if (ChargingNotificationManager.isDeviceCharging(context)) {
+                if (ChargingNotificationManager.isDeviceCharging(context, preferences.wirelessChargingOnly)) {
                     ChargingNotificationManager.postChargingNotification(context)
                 }
             }
@@ -212,7 +213,7 @@ fun SettingsScreen(
                 showPermissionExplanationDialog = true
             } else {
                 onShowChargingNotificationChanged(true)
-                if (ChargingNotificationManager.isDeviceCharging(context)) {
+                if (ChargingNotificationManager.isDeviceCharging(context, preferences.wirelessChargingOnly)) {
                     ChargingNotificationManager.postChargingNotification(context)
                 }
             }
@@ -752,6 +753,7 @@ fun SettingsScreen(
                                 onNightModeChanged = onNightModeChanged,
                                 onToggleChargingNotification = onToggleChargingNotification,
                                 onAutoActivateChanged = onAutoActivateChanged,
+                                onWirelessChargingOnlyChanged = onWirelessChargingOnlyChanged,
                                 onToggleLockDevice = onToggleLockDevice,
                                 onBurnInProtectionChanged = onBurnInProtectionChanged,
                                 onKeepScreenAwakeChanged = onKeepScreenAwakeChanged,
@@ -801,6 +803,7 @@ fun SettingsScreen(
                             onNightModeChanged = onNightModeChanged,
                             onToggleChargingNotification = onToggleChargingNotification,
                             onAutoActivateChanged = onAutoActivateChanged,
+                            onWirelessChargingOnlyChanged = onWirelessChargingOnlyChanged,
                             onToggleLockDevice = onToggleLockDevice,
                             onBurnInProtectionChanged = onBurnInProtectionChanged,
                             onKeepScreenAwakeChanged = onKeepScreenAwakeChanged,
@@ -886,6 +889,7 @@ private fun SettingsContent(
     onNightModeChanged: (Boolean) -> Unit,
     onToggleChargingNotification: (Boolean) -> Unit,
     onAutoActivateChanged: (Boolean) -> Unit = {},
+    onWirelessChargingOnlyChanged: (Boolean) -> Unit,
     onToggleLockDevice: (Boolean) -> Unit = {},
     onBurnInProtectionChanged: (Boolean) -> Unit,
     onKeepScreenAwakeChanged: (Boolean) -> Unit,
@@ -1092,6 +1096,13 @@ private fun SettingsContent(
             subtitle = "Show the open clock full screen when charging in landscape",
             checked = preferences.autoActivateOnChargeAndLandscape,
             onCheckedChange = onAutoActivateChanged,
+            accentColor = accentColor
+        )
+        SettingsToggleRow(
+            title = "Wireless charging only",
+            subtitle = "Limit auto-activation and charging notifications to wireless power",
+            checked = preferences.wirelessChargingOnly,
+            onCheckedChange = onWirelessChargingOnlyChanged,
             accentColor = accentColor
         )
         SettingsToggleRow(

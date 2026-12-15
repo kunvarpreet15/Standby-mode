@@ -71,6 +71,7 @@ import com.kunvarpreet.standbymode.core.admin.DeviceAdminPolicy
 import com.kunvarpreet.standbymode.core.admin.LockActivationDecision
 import com.kunvarpreet.standbymode.core.admin.StandByDeviceAdminManager
 import com.kunvarpreet.standbymode.core.battery.BatteryState
+import com.kunvarpreet.standbymode.core.battery.BatteryStateParser
 import com.kunvarpreet.standbymode.core.battery.rememberBatteryState
 import com.kunvarpreet.standbymode.core.burnin.BurnInProtectionPolicy
 import com.kunvarpreet.standbymode.core.calendar.CalendarAgendaUiState
@@ -356,7 +357,10 @@ fun StandByAppShell(
     val foregroundAutoActivation = isActivityForeground && AutoActivationPolicy.canAutoActivate(
         isAutoActivationEnabled = preferences.autoActivateOnChargeAndLandscape,
         isCharging = batteryState.isPluggedIn == true,
-        orientation = currentOrientation
+        orientation = currentOrientation,
+        isChargingSourceAllowed = AutoActivationPolicy.allowsChargingSource(
+            preferences.wirelessChargingOnly, batteryState.isWirelessPowered
+        )
     )
     val shouldHideSystemBars = DeviceAdminPolicy.shouldHideSystemBars(
         launchSource, currentScreen, foregroundAutoActivation
@@ -411,18 +415,22 @@ fun StandByAppShell(
         }
     }
 
-    // Automatic dismissal of auto-activated session when unplugged or rotated to portrait
+    var autoSessionReachedLandscape by rememberSaveable(launchSource) { mutableStateOf(false) }
     LaunchedEffect(
         launchSource,
         batteryState.isPluggedIn,
         currentOrientation,
         currentScreen
     ) {
+        if (launchSource == LaunchSource.AUTO_ACTIVATED && currentOrientation == DeviceOrientation.LANDSCAPE) {
+            autoSessionReachedLandscape = true
+        }
         if (AutoActivationPolicy.shouldDismissAutoSession(
                 launchSource = launchSource,
                 isPluggedIn = batteryState.isPluggedIn,
                 orientation = currentOrientation,
-                currentScreen = currentScreen
+                currentScreen = currentScreen,
+                hasReachedLandscape = autoSessionReachedLandscape
             )
         ) {
             activity?.finish()
@@ -742,6 +750,14 @@ fun StandByAppShell(
                 },
                 onAutoActivateChanged = { autoActivate ->
                     coroutineScope.launch { repository.updateAutoActivateOnChargeAndLandscape(autoActivate) }
+                },
+                onWirelessChargingOnlyChanged = { enabled ->
+                    coroutineScope.launch {
+                        repository.updateWirelessChargingOnly(enabled)
+                        if (enabled && !BatteryStateParser.read(context).isWirelessPowered) {
+                            ChargingNotificationManager.cancelNotification(context)
+                        }
+                    }
                 },
                 onLockDeviceOnNotificationActivationChanged = { lockEnabled ->
                     coroutineScope.launch { repository.updateLockDeviceOnNotificationActivation(lockEnabled) }

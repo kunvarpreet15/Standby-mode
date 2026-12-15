@@ -6,6 +6,7 @@ import android.content.Intent
 import android.util.Log
 import com.kunvarpreet.standbymode.core.activation.ActivationAction
 import com.kunvarpreet.standbymode.core.activation.AutoActivationPolicy
+import com.kunvarpreet.standbymode.core.battery.BatteryStateParser
 import com.kunvarpreet.standbymode.core.preferences.PreferencesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +39,9 @@ class ChargingReceiver : BroadcastReceiver() {
                             isAutoActivationEnabled = preferences.autoActivateOnChargeAndLandscape,
                             isChargingNotificationEnabled = preferences.showChargingNotification,
                             isAppInForeground = isForeground,
-                            canPostNotifications = canPost
+                            canPostNotifications = canPost,
+                            isChargingSourceAllowed = !preferences.wirelessChargingOnly ||
+                                BatteryStateParser.read(context).isWirelessPowered
                         )
                         Log.d("ChargingReceiver", "Evaluated background action: $action, isForeground=$isForeground")
 

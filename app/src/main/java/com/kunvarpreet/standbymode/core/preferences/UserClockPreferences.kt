@@ -110,5 +110,6 @@ data class UserClockPreferences(
     val autoActivateOnChargeAndLandscape: Boolean = false,
     val isOnboardingCompleted: Boolean = false,
     val lockDeviceOnNotificationActivation: Boolean = false,
-    val nightSchedule: NightSchedule = NightSchedule()
+    val nightSchedule: NightSchedule = NightSchedule(),
+    val wirelessChargingOnly: Boolean = false
 )

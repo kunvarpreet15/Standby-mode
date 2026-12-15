@@ -71,6 +71,9 @@ object AutoActivationPolicy {
 
     const val EXTRA_AUTO_ACTIVATED = "com.kunvarpreet.standbymode.extra.AUTO_ACTIVATED"
 
+    fun allowsChargingSource(wirelessOnly: Boolean, isWirelessPowered: Boolean): Boolean =
+        !wirelessOnly || isWirelessPowered
+
     /**
      * Evaluates whether device conditions satisfy auto-activation into StandByMode:
      * - Feature preference is enabled
@@ -80,9 +83,11 @@ object AutoActivationPolicy {
     fun canAutoActivate(
         isAutoActivationEnabled: Boolean,
         isCharging: Boolean,
-        orientation: DeviceOrientation
+        orientation: DeviceOrientation,
+        isChargingSourceAllowed: Boolean = true
     ): Boolean {
-        return isAutoActivationEnabled && isCharging && orientation == DeviceOrientation.LANDSCAPE
+        return isAutoActivationEnabled && isCharging && isChargingSourceAllowed &&
+            orientation == DeviceOrientation.LANDSCAPE
     }
 
     /**
@@ -92,14 +97,15 @@ object AutoActivationPolicy {
      * 1. Only sessions started via [LaunchSource.AUTO_ACTIVATED] are eligible for automatic dismissal.
      *    Manual user sessions ([LaunchSource.MANUAL]) are NEVER automatically dismissed on unplug or rotation.
      * 2. If the user is currently in [AppScreen.SETTINGS], dismissal is suppressed so active configuration is not interrupted.
-     * 3. A confirmed unplug or portrait orientation dismisses an auto-activated session.
+     * 3. A confirmed unplug or returning to portrait from landscape dismisses an auto-activated session.
      *    A null power reading leaves a landscape session open.
      */
     fun shouldDismissAutoSession(
         launchSource: LaunchSource,
         isPluggedIn: Boolean?,
         orientation: DeviceOrientation,
-        currentScreen: AppScreen = AppScreen.CLOCK
+        currentScreen: AppScreen = AppScreen.CLOCK,
+        hasReachedLandscape: Boolean = true
     ): Boolean {
         if (launchSource != LaunchSource.AUTO_ACTIVATED) {
             return false
@@ -107,7 +113,7 @@ object AutoActivationPolicy {
         if (currentScreen == AppScreen.SETTINGS || currentScreen == AppScreen.ONBOARDING) {
             return false
         }
-        return isPluggedIn == false || orientation == DeviceOrientation.PORTRAIT
+        return isPluggedIn == false || (hasReachedLandscape && orientation == DeviceOrientation.PORTRAIT)
     }
 
     /**
@@ -164,12 +170,14 @@ object AutoActivationPolicy {
         isAutoActivationEnabled: Boolean,
         isChargingNotificationEnabled: Boolean,
         isAppInForeground: Boolean,
-        canPostNotifications: Boolean
+        canPostNotifications: Boolean,
+        isChargingSourceAllowed: Boolean = true
     ): ActivationAction {
         if (isAppInForeground) {
             return ActivationAction.NONE
         }
-        val shouldNotify = (isAutoActivationEnabled || isChargingNotificationEnabled) && canPostNotifications
+        val shouldNotify = (isAutoActivationEnabled || isChargingNotificationEnabled) &&
+            canPostNotifications && isChargingSourceAllowed
         return if (shouldNotify) {
             ActivationAction.POST_CHARGING_NOTIFICATION
         } else {
