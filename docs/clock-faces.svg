@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1080 248" width="1080" height="248" role="img" aria-labelledby="title">
+  <title id="title">Bold Digital, Analog and Retro Flip clocks at 10:10</title>
+  <rect width="1080" height="248" rx="28" fill="#09090b"/>
+  <path d="M380 52v144M700 52v144" stroke="#27272a" stroke-width="2"/>
+  <g font-family="DejaVu Sans, sans-serif" font-weight="bold" text-anchor="middle">
+    <text x="194" y="157" font-size="94" letter-spacing="-6" fill="#ff6b35">10:10</text>
+    <g transform="translate(540 124)">
+      <circle r="92" fill="#161619"/>
+      <g stroke="#d4d4d8" stroke-width="5" stroke-linecap="round">
+        <path id="ticks" d="M0 -80v8M80 0h-8M0 80v-8M-80 0h8"/>
+        <use xlink:href="#ticks" transform="rotate(30)"/>
+        <use xlink:href="#ticks" transform="rotate(60)"/>
+        <path d="M-37 -26L0 0 52 -30" fill="none" stroke="white" stroke-width="10"/>
+        <path d="M-5 -10L32 65" stroke="#ff6b35" stroke-width="3"/>
+      </g>
+      <circle r="7" fill="#ff6b35"/>
+    </g>
+    <g fill="#252528">
+      <rect x="749" y="58" width="132" height="132" rx="16"/>
+      <rect x="893" y="58" width="132" height="132" rx="16"/>
+    </g>
+    <g fill="#fafafa" font-size="86" letter-spacing="-5">
+      <text x="812" y="155">10</text>
+      <text x="956" y="155">10</text>
+    </g>
+    <path d="M749 124h276" stroke="#09090b" stroke-width="4"/>
+  </g>
+</svg>

@@ -1,0 +1,80 @@
+# StandBy Mode
+
+Turn an Android phone on a charging stand into a bedside clock, a desk display, or a photo frame. Keep the time on one side while you check your next meeting, change tracks, or scroll through the forecast on the other.
+
+![Illustration of the Bold Digital, Analog, and Retro Flip clock faces at 10:10](docs/clock-faces.svg)
+
+**Android 13+** · **Kotlin** · **Jetpack Compose** · **Material 3**
+
+[Getting started](#getting-started) · [Charging setup](#charging-setup) · [Optional access](#optional-access) · [Build from source](#build-from-source)
+
+## Getting started
+
+Open **StandBy Mode** and follow the setup screens. You can skip all optional permissions and start with the clock. Swipe left or right between three views.
+
+| View | What to try |
+| --- | --- |
+| **Duo Layout** | Swipe up or down in either pane to switch widgets independently. Press and hold a pane to edit its stack. Choose from Clock, Battery, Media, Calendar, Weather, and Photo Frame. |
+| **Fullscreen Clock** | Tap the gear in the top-right corner to choose Bold Digital, Analog, or Retro Flip. Pick an accent color and switch between 12-hour and 24-hour time. |
+| **Photo Frame** | Select photos with Android’s photo picker for a full-screen slideshow. You can also add Photo Frame to a Duo pane. |
+
+For a nightstand, try **Night Mode** for a red display against black. **Scheduled dimming** lowers brightness during the hours you choose. Tap the dimmed display to brighten it for 15 seconds.
+
+## Charging setup
+
+**To start the clock automatically when the screen times out**
+
+1. Tap **Open screen saver settings** during setup, or search for **Screen saver** in Android Settings.
+2. Select **StandBy Mode** and choose **While charging**.
+3. Plug in the phone and let the screen time out. Android starts the screen saver with your selected clock face.
+
+**To keep using the interactive display**, open the app and enable **Auto-activate in landscape while charging**. Turn the phone sideways on its charger to enter full screen. Enable **Keep Screen Awake while charging** if you want the app to stay visible until you unplug.
+
+> If the screen saver never starts, check whether **Keep Screen Awake while charging** is holding the app open. Android needs the screen to time out before it can start the screen saver.
+
+## Optional access
+
+| Feature | What it uses |
+| --- | --- |
+| Calendar | Calendar read access for the month view and upcoming events. |
+| Weather | Approximate location coordinates sent to [Open-Meteo](https://open-meteo.com/) to fetch the local forecast. |
+| Media | Android notification access to find active media sessions and show playback controls. |
+| Photo Frame | Access to the individual photos you select in the system picker. |
+| Charging shortcut | Permission to post a notification when power connects. |
+| Lock on entry | Device administrator access for the **Force Lock** action when you tap the charging notification. |
+
+## Build from source
+
+Install JDK 25 for the Gradle daemon and Android SDK Platform **37.2**. The app targets API 37 and supports devices running API 33 or later. The repository includes the Gradle wrapper.
+
+```bash
+git clone https://github.com/kunvarpreet15/Standby-mode.git
+cd Standby-mode
+./gradlew :app:assembleDebug
+```
+
+On Windows, use `gradlew.bat` in place of `./gradlew`. If Gradle cannot locate the SDK, set `ANDROID_HOME` or add `sdk.dir` to `local.properties`.
+
+The build produces two APKs in `app/build/outputs/apk/debug/`. Choose the file that matches your device.
+
+| Device architecture | Debug APK |
+| --- | --- |
+| 64-bit ARM | `app-arm64-v8a-debug.apk` |
+| 32-bit ARM | `app-armeabi-v7a-debug.apk` |
+
+The [build configuration](app/build.gradle.kts) excludes x86, x86_64, and universal APKs. For emulator testing, use an ARM system image.
+
+### Development commands
+
+```bash
+./gradlew :app:installDebug       # Install on a connected device
+./gradlew :app:testDebugUnitTest  # Run local JVM tests
+./gradlew :app:lintDebug          # Run Android lint
+```
+
+### Code guide
+
+- [MainActivity.kt](app/src/main/java/com/kunvarpreet/standbymode/MainActivity.kt) connects onboarding, settings, and the three swipeable views.
+- [UI](app/src/main/java/com/kunvarpreet/standbymode/ui) contains the Compose clock faces, widget panes, photo frame, and screen saver display.
+- [Core](app/src/main/java/com/kunvarpreet/standbymode/core) handles timekeeping, display profiles, DataStore preferences, and Android services.
+- [Unit tests](app/src/test/java/com/kunvarpreet/standbymode/core) cover clock calculations, charging behavior, night schedules, widget configuration, photo cropping, and more.
