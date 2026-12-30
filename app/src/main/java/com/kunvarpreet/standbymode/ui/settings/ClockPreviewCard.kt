@@ -19,12 +19,16 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kunvarpreet.standbymode.core.configuration.WidgetInstanceConfig
 import com.kunvarpreet.standbymode.core.preferences.ClockFaceType
 import com.kunvarpreet.standbymode.core.time.FormattedTime
+import com.kunvarpreet.standbymode.core.widget.DuoClockStyle
+import com.kunvarpreet.standbymode.core.widget.duoClockStyle
 import com.kunvarpreet.standbymode.ui.clock.AnalogClockDialView
 import com.kunvarpreet.standbymode.ui.clock.BoldDigitalClockView
 import com.kunvarpreet.standbymode.ui.clock.DatePill
 import com.kunvarpreet.standbymode.ui.clock.RetroFlipClockView
+import com.kunvarpreet.standbymode.ui.duo.DuoClockFace
 import com.kunvarpreet.standbymode.ui.theme.StandByBorder
 import com.kunvarpreet.standbymode.ui.theme.StandByNightTextMuted
 import com.kunvarpreet.standbymode.ui.theme.StandBySurface
@@ -43,9 +47,11 @@ fun ClockPreviewCard(
     showSeconds: Boolean,
     showDate: Boolean,
     accentColor: Color,
-    isNightMode: Boolean = false
-
+    isNightMode: Boolean = false,
+    duoClock: WidgetInstanceConfig? = null
 ) {
+    val style = duoClock?.duoClockStyle ?: DuoClockStyle.ORIGINAL
+    val appearance = duoClock?.clockAppearance
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = StandBySurface,
@@ -76,7 +82,7 @@ fun ClockPreviewCard(
             )
 
             // Date Capsule in Top-Left (when enabled)
-            if (showDate && formattedTime.formattedDate.isNotBlank()) {
+            if (!style.hasOwnDate && showDate && formattedTime.formattedDate.isNotBlank()) {
                 DatePill(
                     dateText = formattedTime.formattedDate,
                     isNightMode = isNightMode,
@@ -88,10 +94,16 @@ fun ClockPreviewCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .padding(
+                        top = if (style.family != null && !style.hasOwnDate && showDate) 24.dp else 0.dp,
+                        bottom = if (style.family != null) 16.dp else 0.dp
+                    ),
                 contentAlignment = Alignment.Center
             ) {
-                when (clockFace) {
+                if (style != DuoClockStyle.ORIGINAL && appearance != null) {
+                    DuoClockFace(appearance, formattedTime, accentColor, isNightMode, style)
+                } else when (clockFace) {
                     ClockFaceType.BOLD_DIGITAL -> {
                         BoldDigitalClockView(
                             hours = formattedTime.hours,

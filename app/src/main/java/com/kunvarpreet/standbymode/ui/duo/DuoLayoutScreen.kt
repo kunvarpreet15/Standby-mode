@@ -41,7 +41,9 @@ import com.kunvarpreet.standbymode.core.preferences.UserClockPreferences
 import com.kunvarpreet.standbymode.core.time.FormattedTime
 import com.kunvarpreet.standbymode.core.time.TimeFormatter
 import com.kunvarpreet.standbymode.core.weather.WeatherUiState
+import com.kunvarpreet.standbymode.core.widget.DuoClockStyle
 import com.kunvarpreet.standbymode.core.widget.WidgetCatalog
+import com.kunvarpreet.standbymode.core.widget.duoClockStyle
 import com.kunvarpreet.standbymode.ui.battery.BatteryWidgetView
 import com.kunvarpreet.standbymode.ui.calendar.CalendarMiniWidget
 import com.kunvarpreet.standbymode.ui.clock.AnalogClockDialView
@@ -365,6 +367,7 @@ fun DuoWidgetRenderer(
         WidgetCatalog.CLOCK -> {
             val appearance = widget.clockAppearance ?: ClockAppearanceConfig()
             DuoClockPane(
+                style = widget.duoClockStyle,
                 preferences = appearance.applyTo(preferences),
                 appearance = appearance,
                 formattedTime = TimeFormatter.format(formattedTime.timestamp,
@@ -443,8 +446,10 @@ fun DuoClockPane(
     batteryState: BatteryState,
     palette: ClockThemePalette,
     modifier: Modifier = Modifier,
-    appearance: ClockAppearanceConfig = ClockAppearanceConfig()
+    appearance: ClockAppearanceConfig = ClockAppearanceConfig(),
+    style: DuoClockStyle = DuoClockStyle.ORIGINAL
 ) {
+    val showDatePill = !style.hasOwnDate && preferences.showDate && formattedTime.formattedDate.isNotBlank()
     Box(
         modifier = modifier
             .semantics {
@@ -459,7 +464,7 @@ fun DuoClockPane(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (preferences.showDate && formattedTime.formattedDate.isNotBlank()) {
+            if (showDatePill) {
                 DatePill(
                     dateText = formattedTime.formattedDate,
                     isNightMode = preferences.isNightModeEnabled
@@ -476,7 +481,7 @@ fun DuoClockPane(
         }
 
         // Center: Active Clock Face scaled to panel bounds
-        val hasTopPills = (preferences.showDate && formattedTime.formattedDate.isNotBlank()) ||
+        val hasTopPills = showDatePill ||
                 (preferences.showBatteryStatus && batteryState.isAvailable)
 
         Box(
@@ -486,6 +491,7 @@ fun DuoClockPane(
             contentAlignment = Alignment.Center
         ) {
             DuoClockFace(
+                style = style,
                 appearance = appearance,
                 formattedTime = formattedTime,
                 accentColor = palette.accentColor,
@@ -500,9 +506,14 @@ internal fun DuoClockFace(
     appearance: ClockAppearanceConfig,
     formattedTime: FormattedTime,
     accentColor: Color,
-    isNightMode: Boolean = false
+    isNightMode: Boolean = false,
+    style: DuoClockStyle = DuoClockStyle.ORIGINAL
 ) {
     val modifier = Modifier.fillMaxSize(appearance.size.fraction)
+    if (style.family == appearance.clockFaceType && DuoClockStyle.ENABLED) {
+        StyledClock(style, appearance, formattedTime, accentColor, isNightMode, modifier)
+        return
+    }
     val fontFamily = duoClockFontFamily(appearance.fontFamily)
     when (appearance.clockFaceType) {
         ClockFaceType.BOLD_DIGITAL -> {

@@ -8,10 +8,13 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.kunvarpreet.standbymode.core.preferences.ClockFaceType
 import com.kunvarpreet.standbymode.core.preferences.clockDataStore
 import com.kunvarpreet.standbymode.core.widget.BatteryStyle
+import com.kunvarpreet.standbymode.core.widget.DuoClockStyle
 import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
 import com.kunvarpreet.standbymode.core.widget.WidgetCatalog
+import com.kunvarpreet.standbymode.core.widget.withClockStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -204,12 +207,22 @@ class DisplayProfileRepository(
         if (!profile.isReadOnly) updateProfile { profile }
     }
 
-    suspend fun updateBatteryStyle(paneId: String, instanceId: String, style: BatteryStyle) {
+    suspend fun updateBatteryStyle(paneId: String, instanceId: String, style: BatteryStyle) =
+        updateStyle(paneId, instanceId) { WidgetCatalog.withBatteryStyle(it, style) }
+
+    suspend fun updateClockStyle(paneId: String, instanceId: String, face: ClockFaceType, style: DuoClockStyle) =
+        updateStyle(paneId, instanceId) { it.withClockStyle(face, style) }
+
+    private suspend fun updateStyle(
+        paneId: String,
+        instanceId: String,
+        transform: (WidgetInstanceConfig) -> WidgetInstanceConfig
+    ) {
         updateProfile { current ->
             val pane = current.getPane(paneId) ?: return@updateProfile current
             current.updatePane(paneId) {
                 pane.copy(widgets = pane.widgets.map { widget ->
-                    if (widget.instanceId == instanceId) WidgetCatalog.withBatteryStyle(widget, style)
+                    if (widget.instanceId == instanceId) transform(widget)
                     else widget
                 })
             }

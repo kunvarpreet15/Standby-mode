@@ -35,10 +35,11 @@ import com.kunvarpreet.standbymode.core.configuration.DisplayProfileRepository
 import com.kunvarpreet.standbymode.core.configuration.PaneConfig
 import com.kunvarpreet.standbymode.core.configuration.WidgetInstanceConfig
 import com.kunvarpreet.standbymode.core.preferences.ClockFaceType
-import com.kunvarpreet.standbymode.core.time.FormattedTime
 import com.kunvarpreet.standbymode.core.widget.BatteryStyle
+import com.kunvarpreet.standbymode.core.widget.DuoClockStyle
 import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
 import com.kunvarpreet.standbymode.core.widget.WidgetCatalog
+import com.kunvarpreet.standbymode.core.widget.duoClockStyle
 import com.kunvarpreet.standbymode.ui.battery.BatteryWidgetView
 import com.kunvarpreet.standbymode.ui.settings.AccentColorPicker
 import com.kunvarpreet.standbymode.ui.settings.ClockFaceSelector
@@ -150,7 +151,9 @@ internal fun PaneEditor(
                     }
                 }
                 if (active?.widgetType == DuoWidgetType.CLOCK) {
-                    ClockEditor(active.clockAppearance ?: ClockAppearanceConfig()) { change ->
+                    ClockEditor(active, onStyle = { face, style ->
+                        scope.launch { repository.updateClockStyle(id, active.instanceId, face, style) }
+                    }) { change ->
                         scope.launch { repository.updateWidgetClockAppearance(id, active.instanceId, change) }
                     }
                 }
@@ -162,25 +165,23 @@ internal fun PaneEditor(
 
 @Composable
 private fun ClockEditor(
-    appearance: ClockAppearanceConfig,
+    widget: WidgetInstanceConfig,
+    onStyle: (ClockFaceType, DuoClockStyle) -> Unit,
     update: ((ClockAppearanceConfig) -> ClockAppearanceConfig) -> Unit
 ) {
+    val appearance = widget.clockAppearance ?: ClockAppearanceConfig()
     val color = appearance.accentColor.color
     Text("Clock face")
     ClockFaceSelector(appearance.clockFaceType, color, { face -> update { it.copy(clockFaceType = face) } })
+    ClockStylePicker(widget) { onStyle(appearance.clockFaceType, it) }
     Box(
         modifier = Modifier.fillMaxWidth().height(96.dp),
         contentAlignment = Alignment.Center
     ) {
         DuoClockFace(
             appearance = appearance,
-            formattedTime = FormattedTime(
-                hours = if (appearance.use24HourFormat) "22" else "10",
-                minutes = "08",
-                seconds = if (appearance.showSeconds) "36" else null,
-                amPm = if (appearance.use24HourFormat) null else "PM",
-                formattedDate = ""
-            ),
+            style = widget.duoClockStyle,
+            formattedTime = sampleClockTime(appearance),
             accentColor = color
         )
     }

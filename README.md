@@ -18,6 +18,8 @@ Open **StandBy Mode** and follow the setup screens. You can skip all optional pe
 | **Fullscreen Clock** | Tap the gear in the top-right corner to choose Bold Digital, Analog, or Retro Flip. Pick an accent color and switch between 12-hour and 24-hour time. |
 | **Photo Frame** | Select photos with Android’s photo picker for a full-screen slideshow. You can also add Photo Frame to a Duo pane. |
 
+**Customize a Duo clock** by pressing and holding its pane, selecting a clock and tapping **Clock style**. Bold Digital offers Minimal, Large and Modern. Analog offers Classic, Bauhaus and Chronograph. Tap **Apply** to save a design or **Original** and then **Apply** to restore the standard face. Each clock remembers its digital and analog choices separately. Retro Flip, the fullscreen clock and the screen saver keep their existing designs.
+
 **Customize a battery widget** by pressing and holding its Duo pane. Select the Battery widget in the pane editor, then tap **Battery style**. Preview Original, Ring, Bar, or Minimal and tap **Apply**. Each copy remembers its own style. Choose Original to restore the standard card.
 
 For a nightstand, try **Night Mode** for a red display against black. **Scheduled dimming** lowers brightness during the hours you choose. Tap the dimmed display to brighten it for 15 seconds.

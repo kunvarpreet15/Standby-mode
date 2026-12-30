@@ -54,6 +54,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kunvarpreet.standbymode.core.admin.StandByDeviceAdminManager
 import com.kunvarpreet.standbymode.core.charging.ChargingNotificationManager
+import com.kunvarpreet.standbymode.core.configuration.WidgetInstanceConfig
 import com.kunvarpreet.standbymode.core.media.MediaNotificationListenerService
 import com.kunvarpreet.standbymode.core.media.MediaSessionPolicy
 import com.kunvarpreet.standbymode.core.preferences.AccentColorOption
@@ -76,6 +77,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     overnightControls: @Composable () -> Unit = {},
     clockTargetSelector: @Composable () -> Unit = {},
+    duoClock: WidgetInstanceConfig? = null,
     preferences: UserClockPreferences,
     formattedTime: FormattedTime,
     onClockFaceChanged: (ClockFaceType) -> Unit,
@@ -724,6 +726,7 @@ fun SettingsScreen(
                                 .padding(top = 12.dp)
                         ) {
                             ClockPreviewCard(
+                                duoClock = duoClock,
                                 clockFace = preferences.clockFace,
                                 formattedTime = formattedTime,
                                 showSeconds = preferences.showSeconds && preferences.clockFace != ClockFaceType.RETRO_FLIP,
@@ -781,6 +784,7 @@ fun SettingsScreen(
                     ) {
                         // Top Live Preview Card
                         ClockPreviewCard(
+                            duoClock = duoClock,
                             clockFace = preferences.clockFace,
                             formattedTime = formattedTime,
                             showSeconds = preferences.showSeconds && preferences.clockFace != ClockFaceType.RETRO_FLIP,

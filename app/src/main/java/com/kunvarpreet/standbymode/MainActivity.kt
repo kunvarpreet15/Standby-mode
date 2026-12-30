@@ -106,6 +106,7 @@ import com.kunvarpreet.standbymode.ui.clock.BoldDigitalClockView
 import com.kunvarpreet.standbymode.ui.clock.DatePill
 import com.kunvarpreet.standbymode.ui.clock.RetroFlipClockView
 import com.kunvarpreet.standbymode.ui.display.PageDotsIndicator
+import com.kunvarpreet.standbymode.ui.duo.ClockStylePicker
 import com.kunvarpreet.standbymode.ui.duo.DuoLayoutScreen
 import com.kunvarpreet.standbymode.ui.duo.PaneEditor
 import com.kunvarpreet.standbymode.ui.media.MediaMiniWidget
@@ -718,6 +719,7 @@ fun StandByAppShell(
             }
 
             SettingsScreen(
+                duoClock = instance,
                 overnightControls = { OvernightControls(preferences, repository) },
                 clockTargetSelector = {
                     if (clockPanes.isNotEmpty()) {
@@ -728,6 +730,14 @@ fun StandByAppShell(
                             for (pane in clockPanes) {
                                 FilterChip(selected = target == pane, onClick = { targetId = pane.paneId },
                                     label = { Text(if (pane.paneId == PaneConfig.PANE_LEFT) "Pane 1" else "Pane 2") })
+                            }
+                        }
+                        if (instance != null && !profile.isReadOnly) {
+                            ClockStylePicker(instance) { style ->
+                                coroutineScope.launch {
+                                    profileRepository.updateClockStyle(target.paneId, instance.instanceId,
+                                        editorPreferences.clockFace, style)
+                                }
                             }
                         }
                     }
