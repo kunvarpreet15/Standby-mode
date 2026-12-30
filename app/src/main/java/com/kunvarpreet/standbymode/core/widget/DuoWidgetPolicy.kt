@@ -9,6 +9,9 @@ import com.kunvarpreet.standbymode.core.display.DisplaySpace
  * deterministic initial selections, fallback recovery, and observer visibility decisions.
  */
 object DuoWidgetPolicy {
+    private fun needs(source: WidgetCatalog.Source, left: DuoWidgetType, right: DuoWidgetType) =
+        WidgetCatalog.definition(left)?.source == source || WidgetCatalog.definition(right)?.source == source
+
 
     /**
      * Resolves the list of available widgets for a given pane based on whether media player, calendar, weather, and photo frame are enabled.
@@ -100,7 +103,7 @@ object DuoWidgetPolicy {
         return when (displaySpace) {
             DisplaySpace.FULLSCREEN_CLOCK -> true
             DisplaySpace.DUO_LAYOUT -> {
-                leftPaneWidget == DuoWidgetType.MEDIA || rightPaneWidget == DuoWidgetType.MEDIA
+                needs(WidgetCatalog.Source.MEDIA, leftPaneWidget, rightPaneWidget)
             }
             DisplaySpace.PHOTO_FRAME -> false
         }
@@ -130,8 +133,7 @@ object DuoWidgetPolicy {
             return true
         }
         return displaySpace == DisplaySpace.DUO_LAYOUT && (
-            leftPaneWidget == DuoWidgetType.BATTERY_STATUS ||
-            rightPaneWidget == DuoWidgetType.BATTERY_STATUS
+            needs(WidgetCatalog.Source.BATTERY, leftPaneWidget, rightPaneWidget)
         )
     }
 
@@ -151,7 +153,7 @@ object DuoWidgetPolicy {
             return false
         }
         return displaySpace == DisplaySpace.DUO_LAYOUT && (
-            leftPaneWidget == DuoWidgetType.CALENDAR || rightPaneWidget == DuoWidgetType.CALENDAR
+            needs(WidgetCatalog.Source.CALENDAR, leftPaneWidget, rightPaneWidget)
         )
     }
 
@@ -171,7 +173,7 @@ object DuoWidgetPolicy {
             return false
         }
         return displaySpace == DisplaySpace.DUO_LAYOUT && (
-            leftPaneWidget == DuoWidgetType.WEATHER || rightPaneWidget == DuoWidgetType.WEATHER
+            needs(WidgetCatalog.Source.WEATHER, leftPaneWidget, rightPaneWidget)
         )
     }
 
@@ -196,7 +198,7 @@ object DuoWidgetPolicy {
         return when (displaySpace) {
             DisplaySpace.PHOTO_FRAME -> true
             DisplaySpace.DUO_LAYOUT -> {
-                leftPaneWidget == DuoWidgetType.PHOTO_FRAME || rightPaneWidget == DuoWidgetType.PHOTO_FRAME
+                needs(WidgetCatalog.Source.PHOTOS, leftPaneWidget, rightPaneWidget)
             }
             DisplaySpace.FULLSCREEN_CLOCK -> false
         }

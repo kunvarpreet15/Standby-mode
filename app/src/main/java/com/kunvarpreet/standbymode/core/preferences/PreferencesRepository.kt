@@ -27,7 +27,8 @@ val Context.clockDataStore: DataStore<Preferences> by preferencesDataStore(
 
 internal object DuoProfileMigration : DataMigration<Preferences> {
     override suspend fun shouldMigrate(currentData: Preferences) =
-        currentData[DisplayProfileRepository.KEY_ACTIVE_PROFILE_JSON].isNullOrBlank()
+        currentData[DisplayProfileRepository.KEY_ACTIVE_PROFILE_JSON].isNullOrBlank() &&
+            (currentData[DisplayProfileRepository.KEY_SCHEMA_VERSION] ?: 1) <= DisplayProfileSerializer.CURRENT_SCHEMA_VERSION
 
     override suspend fun migrate(currentData: Preferences): Preferences {
         val profile = DisplayProfileSerializer.migrateFromLegacyPreferences(readClockPreferences(currentData))
@@ -213,29 +214,33 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun updateShowMediaPlayer(showMediaPlayer: Boolean) {
         safeEdit { preferences ->
-            preferences[PreferencesKeys.SHOW_MEDIA_PLAYER] = showMediaPlayer
-            DisplayProfileRepository.setWidgetEnabled(preferences, DuoWidgetType.MEDIA, showMediaPlayer)
+            if (DisplayProfileRepository.setWidgetEnabled(preferences, DuoWidgetType.MEDIA, showMediaPlayer)) {
+                preferences[PreferencesKeys.SHOW_MEDIA_PLAYER] = showMediaPlayer
+            }
         }
     }
 
     suspend fun updateShowCalendarAgenda(showCalendarAgenda: Boolean) {
         safeEdit { preferences ->
-            preferences[PreferencesKeys.SHOW_CALENDAR_AGENDA] = showCalendarAgenda
-            DisplayProfileRepository.setWidgetEnabled(preferences, DuoWidgetType.CALENDAR, showCalendarAgenda)
+            if (DisplayProfileRepository.setWidgetEnabled(preferences, DuoWidgetType.CALENDAR, showCalendarAgenda)) {
+                preferences[PreferencesKeys.SHOW_CALENDAR_AGENDA] = showCalendarAgenda
+            }
         }
     }
 
     suspend fun updateShowWeatherWidget(showWeatherWidget: Boolean) {
         safeEdit { preferences ->
-            preferences[PreferencesKeys.SHOW_WEATHER_WIDGET] = showWeatherWidget
-            DisplayProfileRepository.setWidgetEnabled(preferences, DuoWidgetType.WEATHER, showWeatherWidget)
+            if (DisplayProfileRepository.setWidgetEnabled(preferences, DuoWidgetType.WEATHER, showWeatherWidget)) {
+                preferences[PreferencesKeys.SHOW_WEATHER_WIDGET] = showWeatherWidget
+            }
         }
     }
 
     suspend fun updateShowPhotoFrame(showPhotoFrame: Boolean) {
         safeEdit { preferences ->
-            preferences[PreferencesKeys.SHOW_PHOTO_FRAME] = showPhotoFrame
-            DisplayProfileRepository.setWidgetEnabled(preferences, DuoWidgetType.PHOTO_FRAME, showPhotoFrame)
+            if (DisplayProfileRepository.setWidgetEnabled(preferences, DuoWidgetType.PHOTO_FRAME, showPhotoFrame)) {
+                preferences[PreferencesKeys.SHOW_PHOTO_FRAME] = showPhotoFrame
+            }
         }
     }
 

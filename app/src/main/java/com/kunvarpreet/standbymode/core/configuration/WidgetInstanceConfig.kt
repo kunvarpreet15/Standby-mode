@@ -17,5 +17,7 @@ data class WidgetInstanceConfig(
     val widgetType: DuoWidgetType,
     val clockAppearance: ClockAppearanceConfig? = if (widgetType == DuoWidgetType.CLOCK) ClockAppearanceConfig() else null,
     val appWidgetId: Int? = null,
-    val customSettings: Map<String, String> = emptyMap()
+    val customSettings: Map<String, String> = emptyMap(),
+    internal val unavailableRecord: String? = null,
+    internal val extraFields: String? = null
 )

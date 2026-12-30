@@ -650,7 +650,14 @@ fun StandByAppShell(
                 rightPane.paneId -> rightPane
                 else -> null
             }
-            if (editingPane != null) {
+            if (editingPane != null && profile.isReadOnly) {
+                AlertDialog(
+                    onDismissRequest = { editingPaneId = null },
+                    title = { Text("Layout unavailable") },
+                    text = { Text("Your saved layout could not be read. Editing is paused to protect it. Try updating the app.") },
+                    confirmButton = { TextButton(onClick = { editingPaneId = null }) { Text("OK") } }
+                )
+            } else if (editingPane != null) {
                 PaneEditor(editingPane, profileRepository, coroutineScope) { editingPaneId = null }
             }
             BedsideBrightness(window, preferences.nightSchedule, isActivityForeground) { night, touch ->

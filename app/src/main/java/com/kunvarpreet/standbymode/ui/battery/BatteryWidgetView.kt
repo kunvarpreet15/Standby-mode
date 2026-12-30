@@ -1,12 +1,15 @@
 package com.kunvarpreet.standbymode.ui.battery
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,8 +23,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -31,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kunvarpreet.standbymode.R
 import com.kunvarpreet.standbymode.core.battery.BatteryState
+import com.kunvarpreet.standbymode.core.widget.BatteryStyle
 import com.kunvarpreet.standbymode.ui.theme.StandByBorder
 import com.kunvarpreet.standbymode.ui.theme.StandByNightSurface
 import com.kunvarpreet.standbymode.ui.theme.StandByNightText
@@ -48,7 +59,8 @@ fun BatteryWidgetView(
     modifier: Modifier = Modifier,
     batteryState: BatteryState,
     accentColor: Color,
-    isNightMode: Boolean = false
+    isNightMode: Boolean = false,
+    style: BatteryStyle = BatteryStyle.ORIGINAL
 ) {
     val surfaceColor = if (isNightMode) StandByNightSurface else StandBySurfaceCard
     val borderColor = if (isNightMode) StandByNightSurface else StandByBorder
@@ -71,6 +83,22 @@ fun BatteryWidgetView(
         "Battery status: $percentage percent, $statusText"
     } else {
         "Battery status unavailable"
+    }
+
+    if (style != BatteryStyle.ORIGINAL) {
+        val level = if (isAvailable) percentage.coerceIn(0, 100) else null
+        val tint = when {
+            isNightMode -> StandByNightText
+            level == null -> mutedTextColor
+            !isCharging && level <= 20 -> Color(0xFFFF625A)
+            !isCharging && level <= 40 -> Color(0xFFFFBC42)
+            else -> activeAccentColor
+        }
+        BatteryGauge(
+            style, level, statusText, tint, primaryTextColor, mutedTextColor,
+            modifier.clearAndSetSemantics { contentDescription = accessibilityDesc }
+        )
+        return
     }
 
     Surface(
@@ -171,6 +199,61 @@ fun BatteryWidgetView(
                     textAlign = TextAlign.Center
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun BatteryGauge(
+    style: BatteryStyle,
+    level: Int?,
+    status: String,
+    tint: Color,
+    primary: Color,
+    muted: Color,
+    modifier: Modifier
+) {
+    BoxWithConstraints(modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
+        val diameter = minOf(maxWidth, maxHeight, 320.dp)
+        val ring = style == BatteryStyle.RING
+        val bar = style == BatteryStyle.BAR
+        val fraction = (level ?: 0) / 100f
+        val scale = LocalDensity.current.fontScale
+        val numberSize = (diameter.value * (if (ring) 0.21f else 0.29f) / scale.coerceAtLeast(1f)).sp
+        val labelSize = (diameter.value * 0.08f / scale.coerceAtLeast(1f)).coerceAtMost(20f).sp
+        val track = tint.copy(alpha = 0.18f)
+        if (ring) {
+            Canvas(Modifier.size(diameter)) {
+                val stroke = size.minDimension * 0.055f
+                val inset = stroke / 2
+                val bounds = Size(size.width - stroke, size.height - stroke)
+                drawCircle(track, radius = bounds.width / 2, style = Stroke(stroke))
+                if (fraction > 0f) {
+                    drawArc(tint, -90f, 360f * fraction, false, Offset(inset, inset), bounds,
+                        style = Stroke(stroke, cap = StrokeCap.Round))
+                }
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = level?.let { "$it%" } ?: "—",
+                color = if (ring || bar) primary else tint,
+                fontSize = numberSize,
+                lineHeight = numberSize * 1.1f,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+            if (bar) {
+                Canvas(Modifier.size(diameter * 0.88f, diameter * 0.065f)) {
+                    val radius = CornerRadius(size.height / 2)
+                    drawRoundRect(track, cornerRadius = radius)
+                    if (fraction > 0f) {
+                        drawRoundRect(tint, size = Size(size.width * fraction, size.height), cornerRadius = radius)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            Text(status, color = muted, fontSize = labelSize, lineHeight = labelSize * 1.25f, maxLines = 1)
         }
     }
 }

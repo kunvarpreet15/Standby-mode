@@ -1,6 +1,7 @@
 package com.kunvarpreet.standbymode.ui.duo
 
 import android.content.res.Configuration
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,10 +23,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.kunvarpreet.standbymode.core.battery.BatteryState
 import com.kunvarpreet.standbymode.core.configuration.ClockAppearanceConfig
 import com.kunvarpreet.standbymode.core.configuration.ClockSize
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfileRepository
@@ -33,7 +36,10 @@ import com.kunvarpreet.standbymode.core.configuration.PaneConfig
 import com.kunvarpreet.standbymode.core.configuration.WidgetInstanceConfig
 import com.kunvarpreet.standbymode.core.preferences.ClockFaceType
 import com.kunvarpreet.standbymode.core.time.FormattedTime
+import com.kunvarpreet.standbymode.core.widget.BatteryStyle
 import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
+import com.kunvarpreet.standbymode.core.widget.WidgetCatalog
+import com.kunvarpreet.standbymode.ui.battery.BatteryWidgetView
 import com.kunvarpreet.standbymode.ui.settings.AccentColorPicker
 import com.kunvarpreet.standbymode.ui.settings.ClockFaceSelector
 import com.kunvarpreet.standbymode.ui.settings.SettingsToggleRow
@@ -50,6 +56,21 @@ internal fun PaneEditor(
     val id = pane.paneId
     val active = pane.activeWidget
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    var styling by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    if (styling != null && active != null && styling == active.instanceId &&
+        active.widgetType == DuoWidgetType.BATTERY_STATUS && WidgetCatalog.BATTERY_STYLES_ENABLED
+    ) {
+        BatteryStyleDialog(
+            initial = WidgetCatalog.batteryStyle(active),
+            onDismiss = { styling = null },
+            onApply = { style ->
+                scope.launch { repository.updateBatteryStyle(id, active.instanceId, style) }
+                styling = null
+            }
+        )
+        return
+    }
+
     var adding by rememberSaveable(id) { mutableStateOf(false) }
     var replacing by rememberSaveable(id) { mutableStateOf<String?>(null) }
 
@@ -63,7 +84,8 @@ internal fun PaneEditor(
             title = { Text(if (adding) "Add widget" else "Replace widget") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    DuoWidgetType.entries.forEach { type ->
+                    WidgetCatalog.entries.forEach { entry ->
+                        val type = entry.type
                         TextButton(onClick = {
                             val widget = WidgetInstanceConfig(widgetType = type)
                             val oldId = replacing
@@ -120,6 +142,11 @@ internal fun PaneEditor(
                         TextButton(enabled = pane.selectedIndex < pane.widgets.lastIndex, onClick = {
                             scope.launch { repository.moveWidget(id, active.instanceId, 1) }
                         }) { Text("Move later") }
+                    }
+                }
+                if (active?.widgetType == DuoWidgetType.BATTERY_STATUS && WidgetCatalog.BATTERY_STYLES_ENABLED) {
+                    TextButton(onClick = { styling = active.instanceId }) {
+                        Text("Battery style · " + WidgetCatalog.batteryStyle(active).label)
                     }
                 }
                 if (active?.widgetType == DuoWidgetType.CLOCK) {
@@ -208,4 +235,40 @@ internal fun duoClockFontFamily(font: String): FontFamily = when (font) {
     ClockAppearanceConfig.MONOSPACE_FONT -> FontFamily.Monospace
     ClockAppearanceConfig.CONDENSED_FONT -> condensedClockFont
     else -> FontFamily.SansSerif
+}
+
+@Composable
+internal fun BatteryStyleDialog(
+    initial: BatteryStyle,
+    onDismiss: () -> Unit,
+    onApply: (BatteryStyle) -> Unit
+) {
+    var selected by rememberSaveable(initial) { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Battery style") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BatteryStyle.entries.forEach { style ->
+                        FilterChip(selected == style, { selected = style }, { Text(style.label) })
+                    }
+                }
+                Box(
+                    Modifier.fillMaxWidth().height(220.dp).background(Color.Black),
+                    contentAlignment = Alignment.Center
+                ) {
+                    BatteryWidgetView(
+                        batteryState = BatteryState(percentage = 72, isAvailable = true, isCharging = true),
+                        accentColor = Color(0xFFFFA040),
+                        style = selected
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = selected != initial, onClick = { onApply(selected) }) { Text("Apply") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }

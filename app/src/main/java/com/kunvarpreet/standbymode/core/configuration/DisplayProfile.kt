@@ -9,7 +9,9 @@ data class DisplayProfile(
     val name: String = "Default Profile",
     val layoutMode: String = LAYOUT_DUO,
     val panes: Map<String, PaneConfig> = emptyMap(),
-    val isDefault: Boolean = true
+    val isDefault: Boolean = true,
+    internal val isReadOnly: Boolean = false,
+    internal val extraFields: String? = null
 ) {
     fun getPane(paneId: String): PaneConfig? = panes[paneId]
 

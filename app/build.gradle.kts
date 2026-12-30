@@ -42,6 +42,15 @@ android {
         compose = true
     }
 }
+@Suppress("UnstableApiUsage")
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.outputs.forEach { output ->
+            val suffix = output.outputFileName.get().removePrefix("${project.name}-")
+            output.outputFileName.set("StandBy-mode-$suffix")
+        }
+    }
+}
 
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
@@ -61,4 +70,6 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.json)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
 }

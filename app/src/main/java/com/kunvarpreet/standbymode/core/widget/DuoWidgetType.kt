@@ -37,7 +37,8 @@ enum class DuoWidgetType(
         id = "photo_frame",
         displayName = "Photo Frame",
         accessibilityName = "Photo frame widget"
-    );
+    ),
+    UNAVAILABLE("unavailable", "Unavailable", "Unavailable widget");
 
     companion object {
         fun fromId(id: String): DuoWidgetType {

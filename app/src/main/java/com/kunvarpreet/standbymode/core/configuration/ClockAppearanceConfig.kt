@@ -16,7 +16,8 @@ data class ClockAppearanceConfig(
     val showSeconds: Boolean = false,
     val showDateCapsule: Boolean = true,
     val use24HourFormat: Boolean = false,
-    val size: ClockSize = ClockSize.STANDARD
+    val size: ClockSize = ClockSize.STANDARD,
+    internal val extraFields: String? = null
 ) {
     fun applyTo(preferences: UserClockPreferences) = preferences.copy(
         clockFace = clockFaceType,

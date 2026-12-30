@@ -10,7 +10,8 @@ package com.kunvarpreet.standbymode.core.configuration
 data class PaneConfig(
     val paneId: String,
     val widgets: List<WidgetInstanceConfig> = emptyList(),
-    val selectedIndex: Int = 0
+    val selectedIndex: Int = 0,
+    internal val extraFields: String? = null
 ) {
     /**
      * Resolves the currently active widget instance, safely coercing bounds.

@@ -41,7 +41,7 @@ import com.kunvarpreet.standbymode.core.preferences.UserClockPreferences
 import com.kunvarpreet.standbymode.core.time.FormattedTime
 import com.kunvarpreet.standbymode.core.time.TimeFormatter
 import com.kunvarpreet.standbymode.core.weather.WeatherUiState
-import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
+import com.kunvarpreet.standbymode.core.widget.WidgetCatalog
 import com.kunvarpreet.standbymode.ui.battery.BatteryWidgetView
 import com.kunvarpreet.standbymode.ui.calendar.CalendarMiniWidget
 import com.kunvarpreet.standbymode.ui.clock.AnalogClockDialView
@@ -360,8 +360,9 @@ fun DuoWidgetRenderer(
     onOpenFullscreenPhotoFrame: (() -> Unit)? = null,
     onOpenSettings: () -> Unit
 ) {
-    when (widget.widgetType) {
-        DuoWidgetType.CLOCK -> {
+    when (WidgetCatalog.definition(widget.widgetType)) {
+        null -> Text("Widget unavailable", color = palette.accentColor, modifier = modifier)
+        WidgetCatalog.CLOCK -> {
             val appearance = widget.clockAppearance ?: ClockAppearanceConfig()
             DuoClockPane(
                 preferences = appearance.applyTo(preferences),
@@ -373,15 +374,16 @@ fun DuoWidgetRenderer(
                 modifier = modifier
             )
         }
-        DuoWidgetType.BATTERY_STATUS -> {
+        WidgetCatalog.BATTERY -> {
             BatteryWidgetView(
+                style = WidgetCatalog.batteryStyle(widget),
                 batteryState = batteryState,
                 accentColor = palette.accentColor,
                 isNightMode = preferences.isNightModeEnabled,
                 modifier = modifier
             )
         }
-        DuoWidgetType.MEDIA -> {
+        WidgetCatalog.MEDIA -> {
             DuoSecondaryPane(
                 preferences = preferences.copy(showMediaPlayer = true),
                 palette = palette,
@@ -395,7 +397,7 @@ fun DuoWidgetRenderer(
                 modifier = modifier
             )
         }
-        DuoWidgetType.CALENDAR -> {
+        WidgetCatalog.CALENDAR -> {
             CalendarMiniWidget(
                 uiState = calendarUiState,
                 accentColor = palette.accentColor,
@@ -406,7 +408,7 @@ fun DuoWidgetRenderer(
                 modifier = modifier
             )
         }
-        DuoWidgetType.WEATHER -> {
+        WidgetCatalog.WEATHER -> {
             WeatherMiniWidget(
                 uiState = weatherUiState,
                 accentColor = palette.accentColor,
@@ -416,7 +418,7 @@ fun DuoWidgetRenderer(
                 modifier = modifier
             )
         }
-        DuoWidgetType.PHOTO_FRAME -> {
+        WidgetCatalog.PHOTOS -> {
             PhotoFrameWidget(
                 photoUris = preferences.photoFrameUris,
                 isSlideshowActive = isSlideshowActive,

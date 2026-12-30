@@ -9,7 +9,9 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.kunvarpreet.standbymode.core.preferences.clockDataStore
+import com.kunvarpreet.standbymode.core.widget.BatteryStyle
 import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
+import com.kunvarpreet.standbymode.core.widget.WidgetCatalog
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -28,18 +30,36 @@ class DisplayProfileRepository(
         val KEY_SCHEMA_VERSION = intPreferencesKey("profile_schema_version")
         val KEY_ACTIVE_PROFILE_JSON = stringPreferencesKey("active_display_profile_json")
 
-        internal fun setWidgetEnabled(preferences: MutablePreferences, type: DuoWidgetType, enabled: Boolean) {
-            val profile = DisplayProfileSerializer.deserializeProfile(preferences[KEY_ACTIVE_PROFILE_JSON])
-            val panes = profile.panes.mapValues { (id, pane) ->
-                if (id != PaneConfig.PANE_LEFT && id != PaneConfig.PANE_RIGHT) return@mapValues pane
-                if (pane.widgets.any { it.widgetType == type } == enabled) return@mapValues pane
-                val widgets = if (enabled) pane.widgets + WidgetInstanceConfig(widgetType = type)
-                    else pane.widgets.filterNot { it.widgetType == type }
-                pane.withWidgets(widgets)
-            }
-            preferences[KEY_ACTIVE_PROFILE_JSON] = DisplayProfileSerializer.serializeProfile(profile.copy(panes = panes))
+        private fun editableProfile(preferences: Preferences): DisplayProfile? {
+            val version = preferences[KEY_SCHEMA_VERSION]
+            if (version != null && version > DisplayProfileSerializer.CURRENT_SCHEMA_VERSION) return null
+            return DisplayProfileSerializer.readProfile(preferences[KEY_ACTIVE_PROFILE_JSON])
         }
 
+        private fun mutate(
+            preferences: MutablePreferences,
+            transform: (DisplayProfile) -> DisplayProfile
+        ): Boolean {
+            val current = editableProfile(preferences) ?: return false
+            val updated = transform(current)
+            if (updated != current || preferences[KEY_ACTIVE_PROFILE_JSON].isNullOrBlank()) {
+                preferences[KEY_SCHEMA_VERSION] = DisplayProfileSerializer.CURRENT_SCHEMA_VERSION
+                preferences[KEY_ACTIVE_PROFILE_JSON] = DisplayProfileSerializer.serializeProfile(updated)
+            }
+            return true
+        }
+
+        internal fun setWidgetEnabled(preferences: MutablePreferences, type: DuoWidgetType, enabled: Boolean) =
+            mutate(preferences) { profile ->
+                val panes = profile.panes.mapValues { (id, pane) ->
+                    if (id != PaneConfig.PANE_LEFT && id != PaneConfig.PANE_RIGHT) return@mapValues pane
+                    if (pane.widgets.any { it.widgetType == type } == enabled) return@mapValues pane
+                    val widgets = if (enabled) pane.widgets + WidgetInstanceConfig(widgetType = type)
+                        else pane.widgets.filterNot { it.widgetType == type }
+                    pane.withWidgets(widgets)
+                }
+                profile.copy(panes = panes)
+            }
     }
 
     val profileFlow: Flow<DisplayProfile> = dataStore.data
@@ -51,8 +71,7 @@ class DisplayProfileRepository(
             }
         }
         .map { preferences ->
-            val profileJson = preferences[KEY_ACTIVE_PROFILE_JSON]
-            DisplayProfileSerializer.deserializeProfile(profileJson)
+            editableProfile(preferences) ?: DisplayProfile.createDefaultProfile().copy(isReadOnly = true)
         }
 
     /**
@@ -182,20 +201,22 @@ class DisplayProfileRepository(
      * Saves an entire [DisplayProfile] transactionally.
      */
     suspend fun saveProfile(profile: DisplayProfile) {
-        val serialized = DisplayProfileSerializer.serializeProfile(profile)
-        dataStore.edit { preferences ->
-            preferences[KEY_SCHEMA_VERSION] = DisplayProfileSerializer.CURRENT_SCHEMA_VERSION
-            preferences[KEY_ACTIVE_PROFILE_JSON] = serialized
+        if (!profile.isReadOnly) updateProfile { profile }
+    }
+
+    suspend fun updateBatteryStyle(paneId: String, instanceId: String, style: BatteryStyle) {
+        updateProfile { current ->
+            val pane = current.getPane(paneId) ?: return@updateProfile current
+            current.updatePane(paneId) {
+                pane.copy(widgets = pane.widgets.map { widget ->
+                    if (widget.instanceId == instanceId) WidgetCatalog.withBatteryStyle(widget, style)
+                    else widget
+                })
+            }
         }
     }
 
     private suspend fun updateProfile(transform: (DisplayProfile) -> DisplayProfile) {
-        dataStore.edit { preferences ->
-            val currentJson = preferences[KEY_ACTIVE_PROFILE_JSON]
-            val current = DisplayProfileSerializer.deserializeProfile(currentJson)
-            val updated = transform(current)
-            preferences[KEY_SCHEMA_VERSION] = DisplayProfileSerializer.CURRENT_SCHEMA_VERSION
-            preferences[KEY_ACTIVE_PROFILE_JSON] = DisplayProfileSerializer.serializeProfile(updated)
-        }
+        dataStore.edit { preferences -> mutate(preferences, transform) }
     }
 }
