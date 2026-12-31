@@ -5,7 +5,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.kunvarpreet.standbymode.core.preferences.ClockFaceType
@@ -35,27 +34,8 @@ class DisplayProfileRepository(
         val KEY_SCHEMA_VERSION = intPreferencesKey("profile_schema_version")
         val KEY_ACTIVE_PROFILE_JSON = stringPreferencesKey("active_display_profile_json")
 
-        private fun editableProfile(preferences: Preferences): DisplayProfile? {
-            val version = preferences[KEY_SCHEMA_VERSION]
-            if (version != null && version > DisplayProfileSerializer.CURRENT_SCHEMA_VERSION) return null
-            return DisplayProfileSerializer.readProfile(preferences[KEY_ACTIVE_PROFILE_JSON])
-        }
-
-        private fun mutate(
-            preferences: MutablePreferences,
-            transform: (DisplayProfile) -> DisplayProfile
-        ): Boolean {
-            val current = editableProfile(preferences) ?: return false
-            val updated = transform(current)
-            if (updated != current || preferences[KEY_ACTIVE_PROFILE_JSON].isNullOrBlank()) {
-                preferences[KEY_SCHEMA_VERSION] = DisplayProfileSerializer.CURRENT_SCHEMA_VERSION
-                preferences[KEY_ACTIVE_PROFILE_JSON] = DisplayProfileSerializer.serializeProfile(updated)
-            }
-            return true
-        }
-
         internal fun setWidgetEnabled(preferences: MutablePreferences, type: DuoWidgetType, enabled: Boolean) =
-            mutate(preferences) { profile ->
+            ProfileStorage.mutate(preferences) { profile ->
                 val panes = profile.panes.mapValues { (id, pane) ->
                     if (id != PaneConfig.PANE_LEFT && id != PaneConfig.PANE_RIGHT) return@mapValues pane
                     if (pane.widgets.any { it.widgetType == type } == enabled) return@mapValues pane
@@ -67,17 +47,19 @@ class DisplayProfileRepository(
             }
     }
 
-    val profileFlow: Flow<DisplayProfile> = dataStore.data
+    internal val stateFlow: Flow<ProfileState> = dataStore.data
+        .map(ProfileStorage::read)
         .catch { exception ->
-            if (exception is IOException) {
-                emit(emptyPreferences())
-            } else {
-                throw exception
-            }
+            if (exception is IOException) emit(ProfileState.protected()) else throw exception
         }
-        .map { preferences ->
-            editableProfile(preferences) ?: DisplayProfile.createDefaultProfile().copy(isReadOnly = true)
-        }
+
+    val profileFlow: Flow<DisplayProfile> = stateFlow.map { it.profile }
+
+    internal suspend fun selectProfile(expected: ProfileState, slot: ProfileSlot): Boolean {
+        var accepted = false
+        dataStore.edit { accepted = ProfileStorage.select(it, expected, slot) }
+        return accepted
+    }
 
     /**
      * Updates the active widget index for a specific pane.
@@ -203,11 +185,11 @@ class DisplayProfileRepository(
     }
 
     /**
-     * Saves an entire [DisplayProfile] transactionally.
+     * Saves a confirmed layout transactionally, promoting only if the old reader cannot use it.
+     * False means the current state was protected or the candidate could not be stored safely.
      */
-    suspend fun saveProfile(profile: DisplayProfile) {
-        if (!profile.isReadOnly) updateProfile { profile }
-    }
+    suspend fun saveProfile(profile: DisplayProfile): Boolean =
+        updateProfile { profile }
 
     suspend fun updateBatteryStyle(paneId: String, instanceId: String, style: BatteryStyle) =
         updateStyle(paneId, instanceId) { WidgetCatalog.withBatteryStyle(it, style) }
@@ -238,7 +220,9 @@ class DisplayProfileRepository(
         }
     }
 
-    private suspend fun updateProfile(transform: (DisplayProfile) -> DisplayProfile) {
-        dataStore.edit { preferences -> mutate(preferences, transform) }
+    private suspend fun updateProfile(transform: (DisplayProfile) -> DisplayProfile): Boolean {
+        var accepted = false
+        dataStore.edit { accepted = ProfileStorage.mutate(it, transform) }
+        return accepted
     }
 }

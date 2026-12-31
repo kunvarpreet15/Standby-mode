@@ -1,0 +1,249 @@
+package com.kunvarpreet.standbymode.core.configuration
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.mutablePreferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.kunvarpreet.standbymode.core.configuration.DisplayProfileRepository.Companion.KEY_ACTIVE_PROFILE_JSON
+import com.kunvarpreet.standbymode.core.configuration.DisplayProfileRepository.Companion.KEY_SCHEMA_VERSION
+import com.kunvarpreet.standbymode.core.preferences.ClockFaceType
+import com.kunvarpreet.standbymode.core.preferences.DuoProfileMigration
+import com.kunvarpreet.standbymode.core.widget.BatteryStyle
+import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
+import com.kunvarpreet.standbymode.core.widget.WidgetCatalog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
+
+class ProfileStorageTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val left = PaneConfig.PANE_LEFT
+    private val right = PaneConfig.PANE_RIGHT
+    private val base = DisplayProfile.createDefaultProfile()
+    private val raw = "  " + DisplayProfileSerializer.serializeProfile(base) + "\n"
+    private val quad = base.copy(layoutMode = DisplayProfile.LAYOUT_QUAD, name = "Extended")
+    private val v3 = ProfileStorage.extendedJson
+    private val marker = ProfileStorage.extendedVersion
+    private val photos = stringPreferencesKey("photo_frame_uris")
+    private val night = intPreferencesKey("night_start_minute")
+    private val charging = booleanPreferencesKey("wireless_charging_only")
+    private val onboarded = booleanPreferencesKey("is_onboarding_completed")
+
+    private suspend fun open(
+        migrate: Boolean = true,
+        block: suspend (DataStore<Preferences>, DisplayProfileRepository) -> Unit
+    ) {
+        val job = Job()
+        val store = PreferenceDataStoreFactory.create(
+            migrations = if (migrate) listOf(DuoProfileMigration) else emptyList(),
+            scope = CoroutineScope(Dispatchers.IO + job)
+        ) { File(folder.root, "upgrade.preferences_pb") }
+        try {
+            block(store, DisplayProfileRepository(store))
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun legacyUpgradeStaysCompatibleUntilFirstIncompatibleWrite() = runBlocking {
+        open(migrate = false) { store, _ ->
+            store.edit {
+                it[stringPreferencesKey("clock_face")] = "ANALOG"
+                it[booleanPreferencesKey("show_calendar_agenda")] = true
+                it[photos] = """["content://test/1","content://test/2"]"""
+                it[night] = 1395
+                it[charging] = true
+                it[onboarded] = true
+            }
+        }
+        lateinit var compatible: Preferences
+        open { store, repo ->
+            val original = repo.profileFlow.first()
+            assertEquals(ClockFaceType.ANALOG, original.getPane(left)!!.activeWidget!!.clockAppearance!!.clockFaceType)
+            assertTrue(original.getPane(right)!!.widgets.any { it.widgetType == DuoWidgetType.CALENDAR })
+            repo.moveWidget(left, original.getPane(left)!!.activeWidget!!.instanceId, 1)
+            compatible = store.data.first()
+            assertEquals(2, compatible[KEY_SCHEMA_VERSION])
+            assertNull(compatible[v3])
+            assertTrue(repo.saveProfile(repo.profileFlow.first().copy(layoutMode = DisplayProfile.LAYOUT_QUAD)))
+        }
+        open { store, repo ->
+            val saved = store.data.first()
+            compatible.asMap().forEach { (key, value) -> assertEquals(value, saved.asMap()[key]) }
+            assertEquals(3, saved[marker])
+            assertEquals(3, JSONObject(saved[v3]!!).getInt("schemaVersion"))
+            val prior = DisplayProfileSerializer.deserializeProfile(saved[KEY_ACTIVE_PROFILE_JSON])
+            assertEquals(prior.copy(layoutMode = DisplayProfile.LAYOUT_QUAD), repo.profileFlow.first())
+        }
+    }
+
+    @Test fun rollbackSnapshotAndIndependentCopiesSurviveRestart() = runBlocking {
+        open(migrate = false) { store, repo ->
+            store.edit { it[KEY_ACTIVE_PROFILE_JSON] = raw; it[KEY_SCHEMA_VERSION] = 2 }
+            assertEquals(base, repo.profileFlow.first())
+            assertEquals(raw, store.data.first()[KEY_ACTIVE_PROFILE_JSON])
+            assertTrue(repo.saveProfile(quad))
+            val battery = quad.getPane(right)!!.widgets.single { it.widgetType == DuoWidgetType.BATTERY_STATUS }
+            coroutineScope {
+                launch { repo.updateBatteryStyle(right, battery.instanceId, BatteryStyle.RING) }
+                launch { repo.moveWidget(right, battery.instanceId, -1) }
+                launch { store.edit { assertTrue(DisplayProfileRepository.setWidgetEnabled(it, DuoWidgetType.MEDIA, false)) } }
+            }
+            val edited = repo.profileFlow.first().getPane(right)!!.widgets
+            assertEquals(BatteryStyle.RING, WidgetCatalog.batteryStyle(edited[1]))
+            assertFalse(edited.any { it.widgetType == DuoWidgetType.MEDIA })
+            assertEquals(raw, store.data.first()[KEY_ACTIVE_PROFILE_JSON])
+            assertEquals(base, DisplayProfileSerializer.deserializeProfile(store.data.first()[KEY_ACTIVE_PROFILE_JSON]))
+        }
+        // An older binary updates only the original key.
+        val downgrade = base.copy(name = "Edited on older app")
+        open(migrate = false) { store, _ ->
+            store.edit { it[KEY_ACTIVE_PROFILE_JSON] = DisplayProfileSerializer.serializeProfile(downgrade) }
+        }
+        open { store, repo ->
+            val conflict = repo.stateFlow.first()
+            assertTrue(conflict.conflict && conflict.profile.isReadOnly)
+            assertEquals(downgrade, conflict.alternative)
+            val before = store.data.first()
+            repo.updatePaneSelectedIndex(left, 1)
+            assertFalse(repo.saveProfile(base))
+            store.edit { assertFalse(DisplayProfileRepository.setWidgetEnabled(it, DuoWidgetType.WEATHER, false)) }
+            assertEquals(before, store.data.first())
+            assertTrue(repo.selectProfile(conflict, ProfileSlot.COMPATIBLE))
+            assertEquals(downgrade, repo.profileFlow.first())
+            assertFalse(repo.selectProfile(conflict, ProfileSlot.EXTENDED))
+            assertFalse(repo.saveProfile(quad))
+            repo.updatePaneSelectedIndex(left, 1)
+            assertEquals(before[v3], store.data.first()[v3])
+        }
+        open { store, repo ->
+            val older = repo.stateFlow.first()
+            assertFalse(older.conflict)
+            assertEquals(1, older.profile.getPane(left)!!.selectedIndex)
+            val before = store.data.first()
+            assertTrue(repo.selectProfile(older, ProfileSlot.EXTENDED))
+            assertEquals(older.alternative, repo.profileFlow.first())
+            assertEquals(before[v3], store.data.first()[v3])
+            assertEquals(before[KEY_ACTIVE_PROFILE_JSON], store.data.first()[KEY_ACTIVE_PROFILE_JSON])
+        }
+        open { _, repo -> assertEquals(ProfileSlot.EXTENDED, repo.stateFlow.first().slot) }
+    }
+
+    @Test fun interruptedWriteAndInvalidCandidateLeaveOriginalBytesAlone() = runBlocking {
+        open(migrate = false) { store, repo ->
+            val before = store.edit { it[KEY_ACTIVE_PROFILE_JSON] = raw; it[KEY_SCHEMA_VERSION] = 2 }
+            val invalid = quad.updatePane(left) { it.copy(widgets = it.widgets + it.widgets.first()) }
+            assertFalse(repo.saveProfile(invalid))
+            val missingRecord = WidgetInstanceConfig(widgetType = DuoWidgetType.UNAVAILABLE)
+            assertFalse(repo.saveProfile(quad.updatePane(left) { it.withWidgets(listOf(missingRecord)) }))
+            assertEquals(before, store.data.first())
+            try {
+                store.edit {
+                    assertTrue(ProfileStorage.mutate(it) { quad })
+                    throw IOException("Simulated cancellation before commit")
+                }
+            } catch (_: IOException) { /* expected */ }
+            assertEquals(before, store.data.first())
+        }
+        open { store, repo ->
+            assertEquals(base, repo.profileFlow.first())
+            assertEquals(raw, store.data.first()[KEY_ACTIVE_PROFILE_JSON])
+            assertNull(store.data.first()[v3])
+        }
+    }
+
+    @Test fun extendedOnlyRestoreSkipsLegacyEvenWithMissingOrStaleMetadata() = runBlocking {
+        open(migrate = false) { store, _ ->
+            store.edit { it[v3] = DisplayProfileSerializer.encode(quad, 3) }
+        }
+        open { store, repo ->
+            assertEquals(quad, repo.profileFlow.first())
+            assertNull(store.data.first()[KEY_ACTIVE_PROFILE_JSON])
+            store.edit { it[marker] = 2 }
+            repo.updatePaneSelectedIndex(left, 2)
+            assertEquals(2, repo.profileFlow.first().getPane(left)!!.selectedIndex)
+            assertEquals(3, store.data.first()[marker])
+            assertNull(store.data.first()[KEY_ACTIVE_PROFILE_JSON])
+        }
+    }
+
+    @Test fun brokenOrFutureSlotBlocksEveryProfileWrite() = runBlocking {
+        val extended = DisplayProfileSerializer.encode(quad, 3)
+        for ((json, version) in listOf(null to 3, "{" to 3, "" to 3, raw to 3,
+            JSONObject(extended).put("schemaVersion", 4).toString() to 3, extended to 4)) {
+            val p = mutablePreferencesOf(KEY_ACTIVE_PROFILE_JSON to raw, marker to version)
+            if (json != null) p[v3] = json
+            val before = p.asMap().toMap()
+            assertTrue(ProfileStorage.read(p).profile.isReadOnly)
+            assertFalse(ProfileStorage.mutate(p) { quad })
+            assertEquals(before, p.asMap())
+            p.remove(KEY_ACTIVE_PROFILE_JSON)
+            assertFalse(DuoProfileMigration.shouldMigrate(p))
+            assertTrue(ProfileStorage.read(p).profile.isReadOnly)
+        }
+    }
+
+    @Test fun ordinaryEditsStayOnV2AndNewPanesTriggerOnePromotion() {
+        val p = mutablePreferencesOf(KEY_ACTIVE_PROFILE_JSON to raw, KEY_SCHEMA_VERSION to 2)
+        val styled = base.updatePane(right) { pane ->
+            pane.withWidgets(pane.widgets.map { WidgetCatalog.withBatteryStyle(it, BatteryStyle.BAR) })
+        }
+        assertTrue(ProfileStorage.mutate(p) { styled })
+        val snapshot = p[KEY_ACTIVE_PROFILE_JSON]
+        assertNull(p[v3])
+        assertTrue(ProfileStorage.mutate(p) { it.updatePane("GRID_3") { pane -> pane } })
+        assertEquals(snapshot, p[KEY_ACTIVE_PROFILE_JSON])
+        assertEquals(styled, ProfileStorage.read(p).alternative)
+        assertTrue(ProfileStorage.mutate(p) { it.copy(name = "After") })
+        assertEquals(snapshot, p[KEY_ACTIVE_PROFILE_JSON])
+        assertEquals("After", ProfileStorage.read(p).profile.name)
+    }
+
+    @Test fun invalidMetadataTypesCannotTriggerReset() {
+        val p = mutablePreferencesOf(stringPreferencesKey("profile_schema_version") to "unknown")
+        assertFalse(ProfileStorage.needsLegacyMigration(p))
+        assertTrue(ProfileStorage.read(p).profile.isReadOnly)
+        assertFalse(ProfileStorage.mutate(p) { quad })
+        assertNull(p[KEY_ACTIVE_PROFILE_JSON])
+    }
+
+    @Test fun missingFingerprintDoesNotSilentlyChooseBetweenTwoProfiles() {
+        val p = mutablePreferencesOf(KEY_ACTIVE_PROFILE_JSON to raw, v3 to DisplayProfileSerializer.encode(quad, 3))
+        val conflict = ProfileStorage.read(p)
+        assertTrue(conflict.conflict)
+        assertTrue(ProfileStorage.select(p, conflict, ProfileSlot.EXTENDED))
+        assertEquals(quad, ProfileStorage.read(p).profile)
+        assertEquals(raw, p[KEY_ACTIVE_PROFILE_JSON])
+    }
+
+    @Test fun unavailableWidgetsAndSettingsSurviveExtendedEdits() {
+        val extended = JSONObject(DisplayProfileSerializer.encode(quad, 3))
+        val widget = extended.getJSONObject("panes").getJSONObject(left).getJSONArray("widgets").getJSONObject(0)
+        widget.put("widgetType", "FUTURE_WIDGET").put("opaque", JSONObject().put("n", 42))
+        val p = mutablePreferencesOf(v3 to extended.toString())
+        assertEquals(DuoWidgetType.UNAVAILABLE, ProfileStorage.read(p).profile.getPane(left)!!.activeWidget!!.widgetType)
+        assertTrue(ProfileStorage.mutate(p) { it.copy(name = "Changed") })
+        val result = JSONObject(p[v3]!!).getJSONObject("panes").getJSONObject(left).getJSONArray("widgets").getJSONObject(0)
+        assertEquals("FUTURE_WIDGET", result.getString("widgetType"))
+        assertEquals(42, result.getJSONObject("opaque").getInt("n"))
+    }
+}

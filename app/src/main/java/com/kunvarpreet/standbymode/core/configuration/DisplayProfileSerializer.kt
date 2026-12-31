@@ -15,7 +15,9 @@ import org.json.JSONObject
  */
 object DisplayProfileSerializer {
 
+    // Existing public methods are the v2 codec used for the rollback slot.
     const val CURRENT_SCHEMA_VERSION = 2
+    internal const val EXTENDED_SCHEMA_VERSION = 3
 
     // Retain schema-compatible fields owned by another version when editing a sibling.
     private fun JSONObject.extras(vararg known: String): String? {
@@ -26,9 +28,12 @@ object DisplayProfileSerializer {
 
     private fun objectWithExtras(raw: String?) = if (raw == null) JSONObject() else JSONObject(raw)
 
-    fun serializeProfile(profile: DisplayProfile): String {
+    fun serializeProfile(profile: DisplayProfile): String = encode(profile, CURRENT_SCHEMA_VERSION)
+
+    internal fun encode(profile: DisplayProfile, version: Int): String {
+        require(version == CURRENT_SCHEMA_VERSION || version == EXTENDED_SCHEMA_VERSION)
         val root = objectWithExtras(profile.extraFields)
-        root.put("schemaVersion", CURRENT_SCHEMA_VERSION)
+        root.put("schemaVersion", version)
         root.put("id", profile.id)
         root.put("name", profile.name)
         root.put("layoutMode", profile.layoutMode)
@@ -87,14 +92,20 @@ object DisplayProfileSerializer {
         readProfile(jsonString) ?: DisplayProfile.createDefaultProfile()
 
     // A safe display fallback must never become the input to a destructive edit.
-    internal fun readProfile(jsonString: String?): DisplayProfile? {
+    internal fun readProfile(jsonString: String?, version: Int = CURRENT_SCHEMA_VERSION): DisplayProfile? {
+        if (version != CURRENT_SCHEMA_VERSION && version != EXTENDED_SCHEMA_VERSION) return null
         if (jsonString.isNullOrBlank()) {
-            return DisplayProfile.createDefaultProfile()
+            return if (version == CURRENT_SCHEMA_VERSION) DisplayProfile.createDefaultProfile() else null
         }
 
         return try {
             val root = JSONObject(jsonString)
-            if (root.has("schemaVersion") && root.getInt("schemaVersion") != CURRENT_SCHEMA_VERSION) return null
+            if (root.has("schemaVersion")) {
+                if (root.get("schemaVersion") != version) return null
+            } else if (version != CURRENT_SCHEMA_VERSION) return null
+            if (version == EXTENDED_SCHEMA_VERSION &&
+                (root.optString("id").isBlank() || root.optString("layoutMode").isBlank())
+            ) return null
             val id = root.optString("id", DisplayProfile.DEFAULT_PROFILE_ID)
             val name = root.optString("name", "Default Profile")
             val layoutMode = root.optString("layoutMode", DisplayProfile.LAYOUT_DUO)
@@ -108,6 +119,7 @@ object DisplayProfileSerializer {
                 while (keys.hasNext()) {
                     val paneId = keys.next()
                     val paneJson = panesObj.getJSONObject(paneId)
+                    if (paneId.isBlank() || paneJson.optString("paneId", paneId) != paneId) return null
                     val selectedIndex = paneJson.optInt("selectedIndex", 0)
                     val widgetsArray = paneJson.getJSONArray("widgets")
                     val widgetsList = mutableListOf<WidgetInstanceConfig>()

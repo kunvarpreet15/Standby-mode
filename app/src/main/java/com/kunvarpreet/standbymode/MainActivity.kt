@@ -114,6 +114,7 @@ import com.kunvarpreet.standbymode.ui.onboarding.OnboardingScreen
 import com.kunvarpreet.standbymode.ui.photoframe.FullscreenPhotoFrameScreen
 import com.kunvarpreet.standbymode.ui.settings.OvernightControls
 import com.kunvarpreet.standbymode.ui.settings.SettingsButton
+import com.kunvarpreet.standbymode.ui.settings.ProfileChoiceDialog
 import com.kunvarpreet.standbymode.ui.settings.SettingsScreen
 import com.kunvarpreet.standbymode.ui.theme.StandByBackground
 import com.kunvarpreet.standbymode.ui.theme.StandByModeTheme
@@ -189,7 +190,7 @@ fun StandByAppShell(
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val profileRepository = remember(context) { DisplayProfileRepository(context.applicationContext) }
-    val loadedProfile by profileRepository.profileFlow.collectAsState(initial = null)
+    val loadedProfile by profileRepository.stateFlow.collectAsState(initial = null)
     val preferencesNullable by repository.preferencesFlow.collectAsState(
         initial = null
     )
@@ -290,7 +291,10 @@ fun StandByAppShell(
         }
     }
 
-    val profile = loadedProfile!!
+    val storage = loadedProfile!!
+    val profile = storage.profile
+    var showLayouts by rememberSaveable(storage.conflict) { mutableStateOf(false) }
+    var postponed by rememberSaveable(storage.conflict) { mutableStateOf(false) }
     val leftPane = profile.getPane(PaneConfig.PANE_LEFT) ?: PaneConfig(PaneConfig.PANE_LEFT)
     val rightPane = profile.getPane(PaneConfig.PANE_RIGHT) ?: PaneConfig(PaneConfig.PANE_RIGHT)
     val leftPaneWidget = leftPane.activeWidget?.widgetType ?: DuoWidgetType.CLOCK
@@ -643,6 +647,29 @@ fun StandByAppShell(
         }
     }
 
+    val promptForLayout = storage.conflict && !postponed && isActivityForeground &&
+        currentScreen == AppScreen.CLOCK && launchSource == LaunchSource.MANUAL && !foregroundAutoActivation
+    if (showLayouts || promptForLayout) {
+        ProfileChoiceDialog(storage,
+            onDismiss = { showLayouts = false; postponed = true },
+            onSelect = { slot ->
+                coroutineScope.launch {
+                    val saved = try {
+                        profileRepository.selectProfile(storage, slot)
+                    } catch (_: java.io.IOException) {
+                        false
+                    }
+                    if (!saved) Toast.makeText(context, "Could not switch layouts. Try again.", Toast.LENGTH_SHORT).show()
+                    showLayouts = false
+                }
+            }
+        )
+    }
+
+    fun editWidgetSetting(change: suspend () -> Unit) {
+        if (profile.isReadOnly) showLayouts = true else coroutineScope.launch { change() }
+    }
+
     when (currentScreen) {
         AppScreen.CLOCK -> {
             var editingPaneId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -651,14 +678,7 @@ fun StandByAppShell(
                 rightPane.paneId -> rightPane
                 else -> null
             }
-            if (editingPane != null && profile.isReadOnly) {
-                AlertDialog(
-                    onDismissRequest = { editingPaneId = null },
-                    title = { Text("Layout unavailable") },
-                    text = { Text("Your saved layout could not be read. Editing is paused to protect it. Try updating the app.") },
-                    confirmButton = { TextButton(onClick = { editingPaneId = null }) { Text("OK") } }
-                )
-            } else if (editingPane != null) {
+            if (editingPane != null && !profile.isReadOnly) {
                 PaneEditor(editingPane, profileRepository, coroutineScope) { editingPaneId = null }
             }
             BedsideBrightness(window, preferences.nightSchedule, isActivityForeground) { night, touch ->
@@ -673,7 +693,7 @@ fun StandByAppShell(
                     isActivityForeground = isActivityForeground,
                     leftPane = leftPane,
                     rightPane = rightPane,
-                    onEditPane = { editingPaneId = it },
+                    onEditPane = { if (profile.isReadOnly) showLayouts = true else editingPaneId = it },
                     onPaneWidgetChanged = { paneId, instanceId ->
                         coroutineScope.launch { profileRepository.selectWidget(paneId, instanceId) }
                     },
@@ -702,7 +722,9 @@ fun StandByAppShell(
                 currentScreen = AppScreen.CLOCK
             }
             var targetId by rememberSaveable { mutableStateOf(PaneConfig.PANE_FULLSCREEN) }
-            val clockPanes = listOf(leftPane, rightPane).filter { it.activeWidget?.widgetType == DuoWidgetType.CLOCK }
+            val clockPanes = listOf(leftPane, rightPane).filter {
+                it.activeWidget?.widgetType == DuoWidgetType.CLOCK
+            }
             val target = clockPanes.firstOrNull { it.paneId == targetId }
             val instance = target?.activeWidget
             val editorPreferences = instance?.clockAppearance?.applyTo(preferences) ?: preferences
@@ -711,7 +733,8 @@ fun StandByAppShell(
             fun editClock(global: suspend () -> Unit, change: (ClockAppearanceConfig) -> ClockAppearanceConfig) {
                 coroutineScope.launch {
                     if (target != null && instance != null) {
-                        profileRepository.updateWidgetClockAppearance(target.paneId, instance.instanceId, change)
+                        if (profile.isReadOnly) showLayouts = true
+                        else profileRepository.updateWidgetClockAppearance(target.paneId, instance.instanceId, change)
                     } else {
                         global()
                     }
@@ -722,6 +745,11 @@ fun StandByAppShell(
                 duoClock = instance,
                 overnightControls = { OvernightControls(preferences, repository) },
                 clockTargetSelector = {
+                    if (storage.alternative != null || profile.isReadOnly) {
+                        TextButton(onClick = { showLayouts = true }) {
+                            Text(if (profile.isReadOnly) "Review saved layout" else "Switch saved layout")
+                        }
+                    }
                     if (clockPanes.isNotEmpty()) {
                         Text("Clock to edit")
                         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -789,16 +817,16 @@ fun StandByAppShell(
                     coroutineScope.launch { repository.updateShowBatteryStatus(showBattery) }
                 },
                 onShowMediaPlayerChanged = { showMedia ->
-                    coroutineScope.launch { repository.updateShowMediaPlayer(showMedia) }
+                    editWidgetSetting { repository.updateShowMediaPlayer(showMedia) }
                 },
                 onShowCalendarAgendaChanged = { showCalendar ->
-                    coroutineScope.launch { repository.updateShowCalendarAgenda(showCalendar) }
+                    editWidgetSetting { repository.updateShowCalendarAgenda(showCalendar) }
                 },
                 onShowWeatherWidgetChanged = { showWeather ->
-                    coroutineScope.launch { repository.updateShowWeatherWidget(showWeather) }
+                    editWidgetSetting { repository.updateShowWeatherWidget(showWeather) }
                 },
                 onTogglePhotoFrame = { showPhotoFrame ->
-                    coroutineScope.launch { repository.updateShowPhotoFrame(showPhotoFrame) }
+                    editWidgetSetting { repository.updateShowPhotoFrame(showPhotoFrame) }
                 },
                 onLaunchPhotoPicker = onLaunchPhotoPicker,
                 onRemoveAllPhotos = onRemoveAllPhotos,

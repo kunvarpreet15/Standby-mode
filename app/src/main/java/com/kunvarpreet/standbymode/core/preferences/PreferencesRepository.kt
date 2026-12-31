@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfileRepository
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfileSerializer
+import com.kunvarpreet.standbymode.core.configuration.ProfileStorage
 import com.kunvarpreet.standbymode.core.display.NightSchedule
 import com.kunvarpreet.standbymode.core.photoframe.PhotoFrameLogic
 import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
@@ -27,10 +28,10 @@ val Context.clockDataStore: DataStore<Preferences> by preferencesDataStore(
 
 internal object DuoProfileMigration : DataMigration<Preferences> {
     override suspend fun shouldMigrate(currentData: Preferences) =
-        currentData[DisplayProfileRepository.KEY_ACTIVE_PROFILE_JSON].isNullOrBlank() &&
-            (currentData[DisplayProfileRepository.KEY_SCHEMA_VERSION] ?: 1) <= DisplayProfileSerializer.CURRENT_SCHEMA_VERSION
+        ProfileStorage.needsLegacyMigration(currentData)
 
     override suspend fun migrate(currentData: Preferences): Preferences {
+        if (!shouldMigrate(currentData)) return currentData
         val profile = DisplayProfileSerializer.migrateFromLegacyPreferences(readClockPreferences(currentData))
         return currentData.toMutablePreferences().apply {
             this[DisplayProfileRepository.KEY_ACTIVE_PROFILE_JSON] = DisplayProfileSerializer.serializeProfile(profile)

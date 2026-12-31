@@ -27,6 +27,8 @@ Open **StandBy Mode** and follow the setup screens. You can skip all optional pe
 - Media offers Compact, Album Art and Minimal. Seeking is available when the player supports it. Night Mode displays album covers in dim red.
 - Calendar offers Classic, Minimal and Agenda. Tap a date in Classic or Minimal to open its events. In Agenda, tap a date to update the list, then tap the list or the selected date to see all events.
 
+**Saved layouts after an upgrade** — Your current Duo layout stays in its original format. If a future layout needs newer storage, the app keeps a separate copy for older versions. If an older version changes that copy, choose which layout to use or select **Decide later** to pause layout editing. Both copies remain available under **Settings → Switch saved layout**. Other app preferences stay shared.
+
 For a nightstand, try **Night Mode** for a red display against black. **Scheduled dimming** lowers brightness during the hours you choose. Tap the dimmed display to brighten it for 15 seconds.
 
 ## Charging setup
