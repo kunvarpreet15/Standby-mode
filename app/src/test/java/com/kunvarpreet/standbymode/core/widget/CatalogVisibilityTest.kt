@@ -15,7 +15,7 @@ class CatalogVisibilityTest {
                     with(DuoWidgetPolicy) {
                         assertEquals(active && enabled && (page == DisplaySpace.FULLSCREEN_CLOCK || duo(DuoWidgetType.MEDIA)),
                             isMediaVisible(enabled, screen, foreground, page, left, right))
-                        assertEquals(active && (enabled || duo(DuoWidgetType.BATTERY_STATUS)),
+                        assertEquals(active && (enabled || duo(DuoWidgetType.BATTERY_STATUS) || duo(DuoWidgetType.SYSTEM_DASHBOARD)),
                             isBatteryObservationNeeded(enabled, false, false, screen, foreground, page, left, right))
                         assertEquals(active && ((enabled && duo(DuoWidgetType.CALENDAR)) || duo(DuoWidgetType.SCHEDULE)),
                             isCalendarVisible(enabled, screen, foreground, page, left, right))

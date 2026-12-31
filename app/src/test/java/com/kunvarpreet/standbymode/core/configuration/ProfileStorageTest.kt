@@ -66,6 +66,39 @@ class ProfileStorageTest {
         }
     }
 
+    @Test fun dashboardKeepsLegacySnapshotAndIndependentStylesOnRestart() = runBlocking {
+        val type = DuoWidgetType.SYSTEM_DASHBOARD
+        val first = WidgetInstanceConfig(widgetType = type)
+        val second = WidgetInstanceConfig(widgetType = type)
+        open(migrate = false) { store, repo ->
+            store.edit {
+                it[KEY_ACTIVE_PROFILE_JSON] = raw
+                it[night] = 1350
+                it[charging] = true
+            }
+            assertTrue(repo.profileFlow.first().panes.values.none { pane -> pane.widgets.any { it.widgetType == type } })
+            assertNull(store.data.first()[v3])
+            repo.addWidgetToPane(left, first, select = true)
+            repo.addWidgetToPane(right, second, select = true)
+            repo.updatePanelStyle(left, first.instanceId, type, DuoPanelStyle.RINGS)
+            repo.updatePanelStyle(right, second.instanceId, type, DuoPanelStyle.GRID)
+        }
+        open { store, repo ->
+            val data = store.data.first()
+            assertEquals(raw, data[KEY_ACTIVE_PROFILE_JSON])
+            assertEquals(1350, data[night])
+            assertEquals(true, data[charging])
+            val profile = repo.profileFlow.first()
+            assertEquals(DuoPanelStyle.RINGS, profile.panes.getValue(left).activeWidget?.panelStyle)
+            assertEquals(DuoPanelStyle.GRID, profile.panes.getValue(right).activeWidget?.panelStyle)
+            assertEquals(DuoPanelStyle.MINIMAL, first.panelStyle)
+            assertEquals(DuoPanelStyle.MINIMAL, first.copy(customSettings = mapOf("appearance.style" to "future")).panelStyle)
+            for (id in listOf(left, right)) {
+                assertEquals(base.panes.getValue(id).widgets, profile.panes.getValue(id).widgets.dropLast(1))
+            }
+        }
+    }
+
     @Test fun scheduleIsOptInAndSurvivesCalendarRemovalAndRestart() = runBlocking {
         val schedule = WidgetInstanceConfig(widgetType = DuoWidgetType.SCHEDULE)
         open(migrate = false) { store, repo ->

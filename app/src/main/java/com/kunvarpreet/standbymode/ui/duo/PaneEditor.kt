@@ -77,6 +77,7 @@ internal fun PaneEditor(
     var replacing by rememberSaveable(id) { mutableStateOf<String?>(null) }
 
     if (adding || replacing != null) {
+        var experimental by rememberSaveable(id) { mutableStateOf(false) }
         fun closePicker() {
             adding = false
             replacing = null
@@ -87,10 +88,17 @@ internal fun PaneEditor(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     WidgetCatalog.entries.forEach { entry ->
+                        if (entry == WidgetCatalog.SYSTEM_DASHBOARD) {
+                            if (!WidgetCatalog.DASHBOARD_ENABLED || !allowExtended) return@forEach
+                            if (!experimental) {
+                                TextButton(onClick = { experimental = true }) { Text("Show experimental widgets") }
+                                return@forEach
+                            }
+                        }
                         if (entry == WidgetCatalog.SCHEDULE) {
                             if (!WidgetCatalog.SCHEDULE_ENABLED) return@forEach
                             if (!allowExtended) {
-                                Text("Switch to the newer layout in Settings to add Schedule.")
+                                Text("Switch to the newer layout in Settings to add Schedule or System Dashboard.")
                                 return@forEach
                             }
                         }

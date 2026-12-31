@@ -21,11 +21,13 @@ enum class WidgetCatalog(
     CALENDAR(DuoWidgetType.CALENDAR, "CALENDAR", Source.CALENDAR),
     WEATHER(DuoWidgetType.WEATHER, "WEATHER", Source.WEATHER),
     PHOTOS(DuoWidgetType.PHOTO_FRAME, "PHOTO_FRAME", Source.PHOTOS),
-    SCHEDULE(DuoWidgetType.SCHEDULE, "SCHEDULE", Source.CALENDAR);
+    SCHEDULE(DuoWidgetType.SCHEDULE, "SCHEDULE", Source.CALENDAR),
+    SYSTEM_DASHBOARD(DuoWidgetType.SYSTEM_DASHBOARD, "SYSTEM_DASHBOARD", Source.SYSTEM);
 
-    enum class Source { TIME, BATTERY, MEDIA, CALENDAR, WEATHER, PHOTOS }
+    enum class Source { TIME, BATTERY, MEDIA, CALENDAR, WEATHER, PHOTOS, SYSTEM }
 
     companion object {
+        const val DASHBOARD_ENABLED = true
         const val SCHEDULE_ENABLED = true
         const val BATTERY_STYLES_ENABLED = true
         private const val STYLE_KEY = "appearance.style"
@@ -33,8 +35,9 @@ enum class WidgetCatalog(
         private val byName = entries.associateBy { it.wireName }
 
         fun definition(type: DuoWidgetType) = byType[type]
-        fun decode(name: String) = byName[name]?.takeIf { it != SCHEDULE || SCHEDULE_ENABLED }?.type
-            ?: DuoWidgetType.UNAVAILABLE
+        fun decode(name: String) = byName[name]?.takeIf {
+            (it != SCHEDULE || SCHEDULE_ENABLED) && (it != SYSTEM_DASHBOARD || DASHBOARD_ENABLED)
+        }?.type ?: DuoWidgetType.UNAVAILABLE
 
         fun batteryStyle(widget: WidgetInstanceConfig): BatteryStyle {
             if (!BATTERY_STYLES_ENABLED || widget.widgetType != DuoWidgetType.BATTERY_STATUS) {

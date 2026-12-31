@@ -26,9 +26,10 @@ Open **StandBy Mode** and follow the setup screens. You can skip all optional pe
 
 - Media offers Compact, Album Art and Minimal. Seeking is available when the player supports it. Night Mode displays album covers in dim red.
 - Calendar offers Classic, Minimal and Agenda. Tap a date in Classic or Minimal to open its events. In Agenda, tap a date to update the list, then tap the list or the selected date to see all events.
-- **Schedule** is optional. Press and hold a Duo pane, choose **Add widget → Schedule**, then open **Schedule style** to choose Large Event, Compact Agenda or Timeline. It shares calendar access with Calendar and works even when Calendar is hidden. Older app versions show the layout saved before Schedule was added.
+- **Schedule** is optional. Press and hold a Duo pane, choose **Add widget → Schedule**, then open **Schedule style** to choose Large Event, Compact Agenda or Timeline. It shares calendar access with Calendar and works even when Calendar is hidden. Older app versions show the layout saved before the first newer widget was added.
+- **System Dashboard** is experimental. Press and hold a Duo pane, then choose **Add widget → Show experimental widgets → System Dashboard**. Use **System Dashboard style** to preview Minimal, Rings or Grid. Small panes fall back to Minimal without changing the saved style. RAM and internal storage show the percentage used, and battery shows the charge remaining. Both panes share updates while visible.
 
-**Saved layouts after an upgrade** — Your current Duo layout stays in its original format. When you first add Schedule, the app keeps a separate copy for older versions. If an older version changes that copy, choose which layout to use or select **Decide later** to pause layout editing. Both copies remain available under **Settings → Switch saved layout**. Other app preferences stay shared.
+**Saved layouts after an upgrade** — Your current Duo layout stays in its original format. When you first add Schedule or System Dashboard, the app keeps a separate copy for older versions. If an older version changes that copy, choose which layout to use or select **Decide later** to pause layout editing. Both copies remain available under **Settings → Switch saved layout**. Other app preferences stay shared.
 
 For a nightstand, try **Night Mode** for a red display against black. **Scheduled dimming** lowers brightness during the hours you choose. Tap the dimmed display to brighten it for 15 seconds.
 
@@ -49,6 +50,7 @@ For a nightstand, try **Night Mode** for a red display against black. **Schedule
 | Feature | What it uses |
 | --- | --- |
 | Calendar and Schedule | Calendar read access for the month view and upcoming events. |
+| System Dashboard | Android grants `ACCESS_NETWORK_STATE` at install time to show the default connection type. No network names or identifiers are collected. Internal storage totals require no file access permission. |
 | Weather | Approximate location coordinates sent to [Open-Meteo](https://open-meteo.com/) to fetch the local forecast. |
 | Media | Android notification access to find active media sessions and show playback controls. |
 | Photo Frame | Access to the individual photos you select in the system picker. |

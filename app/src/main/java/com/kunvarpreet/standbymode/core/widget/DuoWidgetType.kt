@@ -39,6 +39,7 @@ enum class DuoWidgetType(
         accessibilityName = "Photo frame widget"
     ),
     SCHEDULE("schedule", "Schedule", "Schedule widget"),
+    SYSTEM_DASHBOARD("system_dashboard", "System Dashboard", "System dashboard widget"),
     UNAVAILABLE("unavailable", "Unavailable", "Unavailable widget");
 
     companion object {

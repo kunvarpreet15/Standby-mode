@@ -49,6 +49,7 @@ import com.kunvarpreet.standbymode.core.widget.panelStyle
 import com.kunvarpreet.standbymode.ui.battery.BatteryWidgetView
 import com.kunvarpreet.standbymode.ui.calendar.CalendarMiniWidget
 import com.kunvarpreet.standbymode.ui.calendar.ScheduleWidget
+import com.kunvarpreet.standbymode.ui.system.LiveDashboard
 import com.kunvarpreet.standbymode.ui.clock.AnalogClockDialView
 import com.kunvarpreet.standbymode.ui.clock.BatteryStatusPill
 import com.kunvarpreet.standbymode.ui.clock.BoldDigitalClockView
@@ -105,7 +106,7 @@ fun DuoLayoutScreen(
         selectedAccent = preferences.accentColor
     )
 
-    val slideshowVisible = isActivityForeground && isDuoLayoutVisible
+    val paneVisible = isActivityForeground && isDuoLayoutVisible
 
     BoxWithConstraints(
         modifier = modifier
@@ -156,7 +157,7 @@ fun DuoLayoutScreen(
                             mediaWidgetUiState = mediaWidgetUiState,
                             calendarUiState = calendarUiState,
                             weatherUiState = weatherUiState,
-                            isSlideshowActive = slideshowVisible && widget.instanceId == leftPane.activeWidget?.instanceId,
+                            isWidgetActive = paneVisible && widget.instanceId == leftPane.activeWidget?.instanceId,
                             onMediaPlayPause = onMediaPlayPause,
                             onMediaPrevious = onMediaPrevious,
                             onMediaNext = onMediaNext,
@@ -208,7 +209,7 @@ fun DuoLayoutScreen(
                             mediaWidgetUiState = mediaWidgetUiState,
                             calendarUiState = calendarUiState,
                             weatherUiState = weatherUiState,
-                            isSlideshowActive = slideshowVisible && widget.instanceId == rightPane.activeWidget?.instanceId,
+                            isWidgetActive = paneVisible && widget.instanceId == rightPane.activeWidget?.instanceId,
                             onMediaPlayPause = onMediaPlayPause,
                             onMediaPrevious = onMediaPrevious,
                             onMediaNext = onMediaNext,
@@ -262,7 +263,7 @@ fun DuoLayoutScreen(
                             mediaWidgetUiState = mediaWidgetUiState,
                             calendarUiState = calendarUiState,
                             weatherUiState = weatherUiState,
-                            isSlideshowActive = slideshowVisible && widget.instanceId == leftPane.activeWidget?.instanceId,
+                            isWidgetActive = paneVisible && widget.instanceId == leftPane.activeWidget?.instanceId,
                             onMediaPlayPause = onMediaPlayPause,
                             onMediaPrevious = onMediaPrevious,
                             onMediaNext = onMediaNext,
@@ -315,7 +316,7 @@ fun DuoLayoutScreen(
                             mediaWidgetUiState = mediaWidgetUiState,
                             calendarUiState = calendarUiState,
                             weatherUiState = weatherUiState,
-                            isSlideshowActive = slideshowVisible && widget.instanceId == rightPane.activeWidget?.instanceId,
+                            isWidgetActive = paneVisible && widget.instanceId == rightPane.activeWidget?.instanceId,
                             onMediaPlayPause = onMediaPlayPause,
                             onMediaPrevious = onMediaPrevious,
                             onMediaNext = onMediaNext,
@@ -360,7 +361,7 @@ fun DuoWidgetRenderer(
     onCalendarRetry: () -> Unit = {},
     onOpenWeatherPermissionSettings: () -> Unit = {},
     onWeatherRetry: () -> Unit = {},
-    isSlideshowActive: Boolean = false,
+    isWidgetActive: Boolean = false,
     onLaunchPhotoPicker: () -> Unit = {},
     onOpenFullscreenPhotoFrame: (() -> Unit)? = null,
     onOpenSettings: () -> Unit
@@ -404,6 +405,10 @@ fun DuoWidgetRenderer(
                 modifier = modifier
             )
         }
+        WidgetCatalog.SYSTEM_DASHBOARD -> LiveDashboard(
+            isWidgetActive, batteryState, widget.panelStyle, palette.accentColor,
+            preferences.isNightModeEnabled, modifier
+        )
         WidgetCatalog.SCHEDULE -> ScheduleWidget(
             uiState = calendarUiState,
             style = widget.panelStyle,
@@ -439,7 +444,7 @@ fun DuoWidgetRenderer(
         WidgetCatalog.PHOTOS -> {
             PhotoFrameWidget(
                 photoUris = preferences.photoFrameUris,
-                isSlideshowActive = isSlideshowActive,
+                isSlideshowActive = isWidgetActive,
                 isNightMode = preferences.isNightModeEnabled,
                 accentColor = palette.accentColor,
                 onChoosePhotos = onLaunchPhotoPicker,

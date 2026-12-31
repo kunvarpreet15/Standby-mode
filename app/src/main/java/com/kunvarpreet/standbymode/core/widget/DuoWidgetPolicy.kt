@@ -133,7 +133,8 @@ object DuoWidgetPolicy {
             return true
         }
         return displaySpace == DisplaySpace.DUO_LAYOUT && (
-            needs(WidgetCatalog.Source.BATTERY, leftPaneWidget, rightPaneWidget)
+            needs(WidgetCatalog.Source.BATTERY, leftPaneWidget, rightPaneWidget) ||
+                needs(WidgetCatalog.Source.SYSTEM, leftPaneWidget, rightPaneWidget)
         )
     }
 

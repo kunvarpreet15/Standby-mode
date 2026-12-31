@@ -35,6 +35,7 @@ import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
 import com.kunvarpreet.standbymode.core.widget.panelStyle
 import com.kunvarpreet.standbymode.ui.calendar.CalendarMiniWidget
 import com.kunvarpreet.standbymode.ui.calendar.ScheduleWidget
+import com.kunvarpreet.standbymode.ui.system.DashboardSample
 import com.kunvarpreet.standbymode.ui.media.MediaMiniWidget
 import com.kunvarpreet.standbymode.ui.theme.StandByAccentOrange
 import java.time.LocalDate
@@ -63,7 +64,11 @@ internal fun PanelStylePicker(widget: WidgetInstanceConfig, onApply: (DuoPanelSt
                 }
                 Box(Modifier.fillMaxWidth().height(286.dp).background(Color.Black),
                     contentAlignment = Alignment.Center) {
-                    if (type == DuoWidgetType.MEDIA) MediaSample(selected) else CalendarSample(selected, type)
+                    when (type) {
+                        DuoWidgetType.MEDIA -> MediaSample(selected)
+                        DuoWidgetType.SYSTEM_DASHBOARD -> DashboardSample(selected)
+                        else -> CalendarSample(selected, type)
+                    }
                 }
             }
         },

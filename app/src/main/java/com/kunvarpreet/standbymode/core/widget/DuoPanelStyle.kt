@@ -2,7 +2,7 @@ package com.kunvarpreet.standbymode.core.widget
 
 import com.kunvarpreet.standbymode.core.configuration.WidgetInstanceConfig
 
-/** Stable style keys for Media, Calendar and Schedule. The original views remain the fallback. */
+/** Stable style keys for customizable panels. The original views remain the fallback. */
 enum class DuoPanelStyle(val key: String, val label: String) {
     ORIGINAL("original", "Original"),
     COMPACT("compact", "Compact"),
@@ -12,11 +12,14 @@ enum class DuoPanelStyle(val key: String, val label: String) {
     AGENDA("agenda", "Agenda"),
     LARGE_EVENT("large_event", "Large Event"),
     COMPACT_AGENDA("compact_agenda", "Compact Agenda"),
-    TIMELINE("timeline", "Timeline");
+    TIMELINE("timeline", "Timeline"),
+    RINGS("rings", "Rings"),
+    GRID("grid", "Grid");
 
     companion object {
         const val MEDIA_ENABLED = true
         const val CALENDAR_ENABLED = true
+        private val dashboard = listOf(MINIMAL, RINGS, GRID)
         private val schedule = listOf(LARGE_EVENT, COMPACT_AGENDA, TIMELINE)
         private val media = listOf(ORIGINAL, COMPACT, ALBUM_ART, MINIMAL)
         private val calendar = listOf(ORIGINAL, CLASSIC, MINIMAL, AGENDA)
@@ -25,6 +28,7 @@ enum class DuoPanelStyle(val key: String, val label: String) {
             type == DuoWidgetType.MEDIA && MEDIA_ENABLED -> media
             type == DuoWidgetType.CALENDAR && CALENDAR_ENABLED -> calendar
             type == DuoWidgetType.SCHEDULE && WidgetCatalog.SCHEDULE_ENABLED -> schedule
+            type == DuoWidgetType.SYSTEM_DASHBOARD && WidgetCatalog.DASHBOARD_ENABLED -> dashboard
             else -> emptyList()
         }
     }
@@ -33,8 +37,11 @@ enum class DuoPanelStyle(val key: String, val label: String) {
 private const val STYLE_KEY = "appearance.style"
 
 val WidgetInstanceConfig.panelStyle: DuoPanelStyle
-    get() = DuoPanelStyle.choices(widgetType).firstOrNull { it.key == customSettings[STYLE_KEY] }
-        ?: if (widgetType == DuoWidgetType.SCHEDULE) DuoPanelStyle.LARGE_EVENT else DuoPanelStyle.ORIGINAL
+    get() {
+        val choices = DuoPanelStyle.choices(widgetType)
+        return choices.firstOrNull { it.key == customSettings[STYLE_KEY] }
+            ?: choices.firstOrNull() ?: DuoPanelStyle.ORIGINAL
+    }
 
 internal fun WidgetInstanceConfig.withPanelStyle(type: DuoWidgetType, style: DuoPanelStyle): WidgetInstanceConfig {
     if (type != widgetType || style !in DuoPanelStyle.choices(type)) return this
