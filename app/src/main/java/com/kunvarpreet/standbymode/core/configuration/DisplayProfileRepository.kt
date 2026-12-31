@@ -34,10 +34,11 @@ class DisplayProfileRepository(
         val KEY_SCHEMA_VERSION = intPreferencesKey("profile_schema_version")
         val KEY_ACTIVE_PROFILE_JSON = stringPreferencesKey("active_display_profile_json")
 
+        // Legacy settings switches edit only the original Duo stacks. Grid stacks are independent.
         internal fun setWidgetEnabled(preferences: MutablePreferences, type: DuoWidgetType, enabled: Boolean) =
             ProfileStorage.mutate(preferences) { profile ->
                 val panes = profile.panes.mapValues { (id, pane) ->
-                    if (id != PaneConfig.PANE_LEFT && id != PaneConfig.PANE_RIGHT) return@mapValues pane
+                    if (id !in DuoPanes.ids) return@mapValues pane
                     if (pane.widgets.any { it.widgetType == type } == enabled) return@mapValues pane
                     val widgets = if (enabled) pane.widgets + WidgetInstanceConfig(widgetType = type)
                         else pane.widgets.filterNot { it.widgetType == type }
@@ -66,7 +67,7 @@ class DisplayProfileRepository(
      */
     suspend fun updatePaneSelectedIndex(paneId: String, newIndex: Int) {
         updateProfile { current ->
-            current.updatePane(paneId) { pane ->
+            current.editExistingPane(paneId) { pane ->
                 pane.withSafeIndex(newIndex)
             }
         }
@@ -74,7 +75,7 @@ class DisplayProfileRepository(
 
     suspend fun selectWidget(paneId: String, instanceId: String) {
         updateProfile { profile ->
-            profile.updatePane(paneId) { pane ->
+            profile.editExistingPane(paneId) { pane ->
                 val index = pane.widgets.indexOfFirst { it.instanceId == instanceId }
                 if (index >= 0) pane.withSafeIndex(index) else pane
             }
@@ -97,7 +98,7 @@ class DisplayProfileRepository(
         transform: (ClockAppearanceConfig) -> ClockAppearanceConfig
     ) {
         updateProfile { current ->
-            current.updatePane(paneId) { pane ->
+            current.editExistingPane(paneId) { pane ->
                 val updatedWidgets = pane.widgets.map { widget ->
                     if (widget.instanceId == instanceId && widget.widgetType == DuoWidgetType.CLOCK) {
                         widget.copy(clockAppearance = transform(widget.clockAppearance ?: ClockAppearanceConfig()))
@@ -130,7 +131,7 @@ class DisplayProfileRepository(
      */
     suspend fun removeWidgetFromPane(paneId: String, instanceId: String) {
         updateProfile { current ->
-            current.updatePane(paneId) { pane ->
+            current.editExistingPane(paneId) { pane ->
                 val remaining = pane.widgets.filterNot { it.instanceId == instanceId }
                 pane.withWidgets(remaining)
             }
@@ -139,10 +140,10 @@ class DisplayProfileRepository(
 
     suspend fun moveWidget(paneId: String, instanceId: String, offset: Int) {
         updateProfile { profile ->
-            profile.updatePane(paneId) { pane ->
+            profile.editExistingPane(paneId) { pane ->
                 val index = pane.widgets.indexOfFirst { it.instanceId == instanceId }
                 val destination = index + offset
-                if (index < 0 || destination !in pane.widgets.indices) return@updatePane pane
+                if (index < 0 || destination !in pane.widgets.indices) return@editExistingPane pane
                 val widgets = pane.widgets.toMutableList()
                 widgets.add(destination, widgets.removeAt(index))
                 pane.withWidgets(widgets)
@@ -155,7 +156,7 @@ class DisplayProfileRepository(
      */
     suspend fun reorderPaneWidgets(paneId: String, newOrderInstanceIds: List<String>) {
         updateProfile { current ->
-            current.updatePane(paneId) { pane ->
+            current.editExistingPane(paneId) { pane ->
                 val widgetMap = pane.widgets.associateBy { it.instanceId }
                 val reordered = newOrderInstanceIds.distinct().mapNotNull { widgetMap[it] }
                 // Append any unmentioned widgets to avoid losing data
@@ -175,7 +176,7 @@ class DisplayProfileRepository(
         newWidget: WidgetInstanceConfig
     ) {
         updateProfile { current ->
-            current.updatePane(paneId) { pane ->
+            current.editExistingPane(paneId) { pane ->
                 val updated = pane.widgets.map { widget ->
                     if (widget.instanceId == oldInstanceId) newWidget else widget
                 }
@@ -210,8 +211,7 @@ class DisplayProfileRepository(
         transform: (WidgetInstanceConfig) -> WidgetInstanceConfig
     ) {
         updateProfile { current ->
-            val pane = current.getPane(paneId) ?: return@updateProfile current
-            current.updatePane(paneId) {
+            current.editExistingPane(paneId) { pane ->
                 pane.copy(widgets = pane.widgets.map { widget ->
                     if (widget.instanceId == instanceId) transform(widget)
                     else widget
@@ -219,6 +219,11 @@ class DisplayProfileRepository(
             }
         }
     }
+
+    // A delayed selection, move or style change must not recreate a removed pane.
+    // Explicit add is the only stack action that may initialize an empty slot.
+    private fun DisplayProfile.editExistingPane(id: String, edit: (PaneConfig) -> PaneConfig): DisplayProfile =
+        if (id in panes) updatePane(id, edit) else this
 
     private suspend fun updateProfile(transform: (DisplayProfile) -> DisplayProfile): Boolean {
         var accepted = false

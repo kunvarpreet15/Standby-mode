@@ -88,6 +88,7 @@ The [build configuration](app/build.gradle.kts) excludes x86, x86_64, and univer
 
 ### Code guide
 
+- [ActivePanes.kt](app/src/main/java/com/kunvarpreet/standbymode/core/configuration/ActivePanes.kt) resolves the visible stacks in display order. The app uses Duo. Tests exercise four and six cells without changing the saved layout. Widget switches in Settings affect only Duo.
 - [MainActivity.kt](app/src/main/java/com/kunvarpreet/standbymode/MainActivity.kt) connects onboarding, settings, and the three swipeable views.
 - [UI](app/src/main/java/com/kunvarpreet/standbymode/ui) contains the Compose clock faces, widget panes, photo frame, and screen saver display.
 - [Core](app/src/main/java/com/kunvarpreet/standbymode/core) handles timekeeping, display profiles, DataStore preferences, and Android services.

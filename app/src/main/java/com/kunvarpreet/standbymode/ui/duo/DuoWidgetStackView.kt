@@ -45,6 +45,7 @@ fun DuoWidgetStackView(
     modifier: Modifier = Modifier,
     indicatorAlignment: Alignment = Alignment.CenterEnd,
     isPortrait: Boolean = false,
+    editAlignment: Alignment = Alignment.BottomEnd,
     content: @Composable (WidgetInstanceConfig) -> Unit
 ) {
     val edit = rememberUpdatedState(onEdit)
@@ -95,11 +96,6 @@ fun DuoWidgetStackView(
         }
 
         // Keep both edit actions clear of the dashboard pager controls at bottom center.
-        val editAlignment = when {
-            isPortrait -> Alignment.BottomEnd
-            pane.paneId == PaneConfig.PANE_LEFT -> Alignment.BottomStart
-            else -> Alignment.BottomEnd
-        }
         IconButton(
             onClick = onEdit,
             modifier = Modifier

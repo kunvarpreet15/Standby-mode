@@ -32,6 +32,7 @@ import com.kunvarpreet.standbymode.core.battery.BatteryState
 import com.kunvarpreet.standbymode.core.configuration.ClockAppearanceConfig
 import com.kunvarpreet.standbymode.core.configuration.ClockSize
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfileRepository
+import com.kunvarpreet.standbymode.core.configuration.DuoPanes
 import com.kunvarpreet.standbymode.core.configuration.PaneConfig
 import com.kunvarpreet.standbymode.core.configuration.WidgetInstanceConfig
 import com.kunvarpreet.standbymode.core.preferences.ClockFaceType
@@ -53,12 +54,13 @@ internal fun PaneEditor(
     repository: DisplayProfileRepository,
     scope: CoroutineScope,
     allowExtended: Boolean = true,
+    label: String = DuoPanes.cell(pane).label,
     onDismiss: () -> Unit
 ) {
     val id = pane.paneId
     val active = pane.activeWidget
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    var styling by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    var styling by rememberSaveable(id, active?.instanceId) { mutableStateOf<String?>(null) }
     if (styling != null && active != null && styling == active.instanceId &&
         active.widgetType == DuoWidgetType.BATTERY_STATUS && WidgetCatalog.BATTERY_STYLES_ENABLED
     ) {
@@ -73,11 +75,11 @@ internal fun PaneEditor(
         return
     }
 
-    var adding by rememberSaveable(id) { mutableStateOf(false) }
-    var replacing by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    var adding by rememberSaveable(id, active?.instanceId) { mutableStateOf(false) }
+    var replacing by rememberSaveable(id, active?.instanceId) { mutableStateOf<String?>(null) }
 
     if (adding || replacing != null) {
-        var experimental by rememberSaveable(id) { mutableStateOf(false) }
+        var experimental by rememberSaveable(id, active?.instanceId) { mutableStateOf(false) }
         fun closePicker() {
             adding = false
             replacing = null
@@ -128,7 +130,7 @@ internal fun PaneEditor(
             Modifier
         },
         properties = DialogProperties(usePlatformDefaultWidth = !isLandscape),
-        title = { Text(if (id == PaneConfig.PANE_LEFT) "Edit pane 1" else "Edit pane 2") },
+        title = { Text("Edit ${label.replaceFirstChar { it.lowercase() }}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(

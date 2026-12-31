@@ -26,6 +26,7 @@ data class DisplayProfile(
         const val LAYOUT_DUO = "DUO"
         const val LAYOUT_FULLSCREEN = "FULLSCREEN"
         const val LAYOUT_QUAD = "QUAD"
+        const val LAYOUT_SIX = "SIX"
 
         /**
          * Builds a clean default profile with recommended initial widgets:

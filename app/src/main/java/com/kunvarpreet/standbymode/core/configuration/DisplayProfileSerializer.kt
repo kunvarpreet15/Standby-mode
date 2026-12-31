@@ -242,7 +242,7 @@ object DisplayProfileSerializer {
 
         return DisplayProfile(
             name = "Bedside",
-            panes = listOf(PaneConfig.PANE_LEFT, PaneConfig.PANE_RIGHT).associateWith(::migratePane)
+            panes = DuoPanes.ids.associateWith(::migratePane)
         )
     }
 }

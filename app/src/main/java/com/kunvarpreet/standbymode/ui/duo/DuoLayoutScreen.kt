@@ -20,6 +20,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,7 +33,9 @@ import androidx.compose.ui.unit.sp
 import com.kunvarpreet.standbymode.core.battery.BatteryState
 import com.kunvarpreet.standbymode.core.calendar.CalendarAgendaUiState
 import com.kunvarpreet.standbymode.core.configuration.ClockAppearanceConfig
-import com.kunvarpreet.standbymode.core.configuration.PaneConfig
+import com.kunvarpreet.standbymode.core.configuration.ActivePanes
+import com.kunvarpreet.standbymode.core.configuration.PaneCell
+import com.kunvarpreet.standbymode.core.widget.DuoWidgetPolicy
 import com.kunvarpreet.standbymode.core.configuration.WidgetInstanceConfig
 import com.kunvarpreet.standbymode.core.media.MediaWidgetUiState
 import com.kunvarpreet.standbymode.core.preferences.ClockFaceType
@@ -74,7 +77,7 @@ import com.kunvarpreet.standbymode.ui.weather.WeatherMiniWidget
  * Automatically adapts between side-by-side landscape layout and stacked vertical portrait fallback.
  */
 @Composable
-fun DuoLayoutScreen(
+internal fun DuoLayoutScreen(
     modifier: Modifier = Modifier,
     preferences: UserClockPreferences,
     formattedTime: FormattedTime,
@@ -82,10 +85,8 @@ fun DuoLayoutScreen(
     mediaWidgetUiState: MediaWidgetUiState,
     calendarUiState: CalendarAgendaUiState = CalendarAgendaUiState.Loading,
     weatherUiState: WeatherUiState = WeatherUiState.Loading,
-    isActivityForeground: Boolean = true,
-    isDuoLayoutVisible: Boolean = true,
-    leftPane: PaneConfig = PaneConfig(PaneConfig.PANE_LEFT),
-    rightPane: PaneConfig = PaneConfig(PaneConfig.PANE_RIGHT),
+    panes: ActivePanes,
+    visible: DuoWidgetPolicy.VisibleWidgets,
     onEditPane: (String) -> Unit = {},
     onPaneWidgetChanged: (String, String) -> Unit = { _, _ -> },
     onMediaPlayPause: () -> Unit,
@@ -106,8 +107,6 @@ fun DuoLayoutScreen(
         selectedAccent = preferences.accentColor
     )
 
-    val paneVisible = isActivityForeground && isDuoLayoutVisible
-
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -122,32 +121,21 @@ fun DuoLayoutScreen(
             StandByBorder.copy(alpha = 0.5f)
         }
 
-        if (isLandscape) {
-            // Landscape Mode: Side-by-side 50/50 dual pane layout
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Left Panel Widget Stack
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    DuoWidgetStackView(
-                        pane = leftPane,
-                        onEdit = { onEditPane(leftPane.paneId) },
-                        onWidgetSelected = { onPaneWidgetChanged(leftPane.paneId, it) },
-                        paneLabel = "Left pane",
-                        accentColor = palette.accentColor,
-                        isNightMode = preferences.isNightModeEnabled,
-                        indicatorAlignment = Alignment.CenterEnd,
-                        modifier = Modifier.fillMaxSize()
-                    ) { widget ->
+        @Composable
+        fun PaneHost(cell: PaneCell, modifier: Modifier, editAlignment: Alignment) {
+            key(panes.layout, cell.id) {
+                DuoWidgetStackView(
+                    pane = cell.pane,
+                    onEdit = { onEditPane(cell.id) },
+                    onWidgetSelected = { onPaneWidgetChanged(cell.id, it) },
+                    paneLabel = if (isLandscape) cell.landscapeLabel else cell.portraitLabel,
+                    isPortrait = !isLandscape,
+                    editAlignment = editAlignment,
+                    accentColor = palette.accentColor,
+                    isNightMode = preferences.isNightModeEnabled,
+                    modifier = modifier
+                ) { widget ->
+                    key(widget.instanceId) {
                         DuoWidgetRenderer(
                             widget = widget,
                             preferences = preferences,
@@ -157,59 +145,7 @@ fun DuoLayoutScreen(
                             mediaWidgetUiState = mediaWidgetUiState,
                             calendarUiState = calendarUiState,
                             weatherUiState = weatherUiState,
-                            isWidgetActive = paneVisible && widget.instanceId == leftPane.activeWidget?.instanceId,
-                            onMediaPlayPause = onMediaPlayPause,
-                            onMediaPrevious = onMediaPrevious,
-                            onMediaNext = onMediaNext,
-                            onMediaSeek = onMediaSeek,
-                            onOpenMediaPermissionSettings = onOpenMediaPermissionSettings,
-                            onOpenCalendarPermissionSettings = onOpenCalendarPermissionSettings,
-                            onCalendarRetry = onCalendarRetry,
-                            onOpenWeatherPermissionSettings = onOpenWeatherPermissionSettings,
-                            onWeatherRetry = onWeatherRetry,
-                            onLaunchPhotoPicker = onLaunchPhotoPicker,
-                            onOpenFullscreenPhotoFrame = onOpenFullscreenPhotoFrame,
-                            onOpenSettings = onOpenSettings,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
-
-                // Restrained Divider
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .fillMaxHeight(0.65f)
-                        .background(dividerColor)
-                )
-
-                // Right Panel Widget Stack
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    DuoWidgetStackView(
-                        pane = rightPane,
-                        onEdit = { onEditPane(rightPane.paneId) },
-                        onWidgetSelected = { onPaneWidgetChanged(rightPane.paneId, it) },
-                        paneLabel = "Right pane",
-                        accentColor = palette.accentColor,
-                        isNightMode = preferences.isNightModeEnabled,
-                        indicatorAlignment = Alignment.CenterEnd,
-                        modifier = Modifier.fillMaxSize()
-                    ) { widget ->
-                        DuoWidgetRenderer(
-                            widget = widget,
-                            preferences = preferences,
-                            formattedTime = formattedTime,
-                            batteryState = batteryState,
-                            palette = palette,
-                            mediaWidgetUiState = mediaWidgetUiState,
-                            calendarUiState = calendarUiState,
-                            weatherUiState = weatherUiState,
-                            isWidgetActive = paneVisible && widget.instanceId == rightPane.activeWidget?.instanceId,
+                            isWidgetActive = visible.panesVisible && cell.selected?.instanceId == widget.instanceId,
                             onMediaPlayPause = onMediaPlayPause,
                             onMediaPrevious = onMediaPrevious,
                             onMediaNext = onMediaNext,
@@ -227,112 +163,29 @@ fun DuoLayoutScreen(
                     }
                 }
             }
+        }
+
+        // Duo geometry stays local to this adapter. Every cell uses the same stack host.
+        val (first, second) = panes.cells
+        if (isLandscape) {
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PaneHost(first, Modifier.weight(1f).fillMaxHeight(), Alignment.BottomStart)
+                Box(Modifier.width(1.dp).fillMaxHeight(0.65f).background(dividerColor))
+                PaneHost(second, Modifier.weight(1f).fillMaxHeight(), Alignment.BottomEnd)
+            }
         } else {
-            // Portrait Mode: Readable stacked vertical fallback
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                Modifier.fillMaxSize().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Top Panel Widget Stack
-                Box(
-                    modifier = Modifier
-                        .weight(1.15f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    DuoWidgetStackView(
-                        pane = leftPane,
-                        onEdit = { onEditPane(leftPane.paneId) },
-                        onWidgetSelected = { onPaneWidgetChanged(leftPane.paneId, it) },
-                        paneLabel = "Top pane",
-                        isPortrait = true,
-                        accentColor = palette.accentColor,
-                        isNightMode = preferences.isNightModeEnabled,
-                        indicatorAlignment = Alignment.CenterEnd,
-                        modifier = Modifier.fillMaxSize()
-                    ) { widget ->
-                        DuoWidgetRenderer(
-                            widget = widget,
-                            preferences = preferences,
-                            formattedTime = formattedTime,
-                            batteryState = batteryState,
-                            palette = palette,
-                            mediaWidgetUiState = mediaWidgetUiState,
-                            calendarUiState = calendarUiState,
-                            weatherUiState = weatherUiState,
-                            isWidgetActive = paneVisible && widget.instanceId == leftPane.activeWidget?.instanceId,
-                            onMediaPlayPause = onMediaPlayPause,
-                            onMediaPrevious = onMediaPrevious,
-                            onMediaNext = onMediaNext,
-                            onMediaSeek = onMediaSeek,
-                            onOpenMediaPermissionSettings = onOpenMediaPermissionSettings,
-                            onOpenCalendarPermissionSettings = onOpenCalendarPermissionSettings,
-                            onCalendarRetry = onCalendarRetry,
-                            onOpenWeatherPermissionSettings = onOpenWeatherPermissionSettings,
-                            onWeatherRetry = onWeatherRetry,
-                            onLaunchPhotoPicker = onLaunchPhotoPicker,
-                            onOpenFullscreenPhotoFrame = onOpenFullscreenPhotoFrame,
-                            onOpenSettings = onOpenSettings,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
-
-                // Restrained Divider
-                Box(
-                    modifier = Modifier
-                        .height(1.dp)
-                        .fillMaxWidth(0.65f)
-                        .background(dividerColor)
-                )
-
-                // Bottom Panel Widget Stack
-                Box(
-                    modifier = Modifier
-                        .weight(0.85f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    DuoWidgetStackView(
-                        pane = rightPane,
-                        onEdit = { onEditPane(rightPane.paneId) },
-                        onWidgetSelected = { onPaneWidgetChanged(rightPane.paneId, it) },
-                        paneLabel = "Bottom pane",
-                        isPortrait = true,
-                        accentColor = palette.accentColor,
-                        isNightMode = preferences.isNightModeEnabled,
-                        indicatorAlignment = Alignment.CenterEnd,
-                        modifier = Modifier.fillMaxSize()
-                    ) { widget ->
-                        DuoWidgetRenderer(
-                            widget = widget,
-                            preferences = preferences,
-                            formattedTime = formattedTime,
-                            batteryState = batteryState,
-                            palette = palette,
-                            mediaWidgetUiState = mediaWidgetUiState,
-                            calendarUiState = calendarUiState,
-                            weatherUiState = weatherUiState,
-                            isWidgetActive = paneVisible && widget.instanceId == rightPane.activeWidget?.instanceId,
-                            onMediaPlayPause = onMediaPlayPause,
-                            onMediaPrevious = onMediaPrevious,
-                            onMediaNext = onMediaNext,
-                            onMediaSeek = onMediaSeek,
-                            onOpenMediaPermissionSettings = onOpenMediaPermissionSettings,
-                            onOpenCalendarPermissionSettings = onOpenCalendarPermissionSettings,
-                            onCalendarRetry = onCalendarRetry,
-                            onOpenWeatherPermissionSettings = onOpenWeatherPermissionSettings,
-                            onWeatherRetry = onWeatherRetry,
-                            onLaunchPhotoPicker = onLaunchPhotoPicker,
-                            onOpenFullscreenPhotoFrame = onOpenFullscreenPhotoFrame,
-                            onOpenSettings = onOpenSettings,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
+                PaneHost(first, Modifier.weight(1.15f).fillMaxWidth(), Alignment.BottomEnd)
+                Box(Modifier.height(1.dp).fillMaxWidth(0.65f).background(dividerColor))
+                PaneHost(second, Modifier.weight(0.85f).fillMaxWidth(), Alignment.BottomEnd)
             }
         }
     }

@@ -66,6 +66,52 @@ class ProfileStorageTest {
         }
     }
 
+    @Test fun editsAndLegacySwitchesLeaveDormantPanesAndUnrelatedSettingsIntact() = runBlocking {
+        val extra = (0..5).associate { index ->
+            val id = "six_$index"
+            val clock = WidgetInstanceConfig("shared-id", DuoWidgetType.CLOCK)
+            id to PaneConfig(id, listOf(clock, WidgetInstanceConfig("calendar", DuoWidgetType.CALENDAR)))
+        }
+        val extended = base.copy(panes = extra + base.panes)
+        open(migrate = false) { store, repo ->
+            store.edit {
+                it[KEY_ACTIVE_PROFILE_JSON] = raw
+                it[night] = 1350
+            }
+            assertTrue(repo.saveProfile(extended))
+            for (enabled in listOf(false, true)) {
+                store.edit { assertTrue(DisplayProfileRepository.setWidgetEnabled(it, DuoWidgetType.CALENDAR, enabled)) }
+                val updated = repo.profileFlow.first()
+                assertEquals(extra, updated.panes.filterKeys { it in extra })
+                for (id in DuoPanes.ids) {
+                    assertEquals(enabled, updated.panes.getValue(id).widgets.any { it.widgetType == DuoWidgetType.CALENDAR })
+                }
+            }
+            repo.updateWidgetClockAppearance("six_5", "shared-id") { it.copy(showSeconds = true) }
+            repo.selectWidget("six_3", "calendar")
+            val before = store.data.first()
+            repo.selectWidget("removed", "calendar")
+            repo.removeWidgetFromPane("removed", "shared-id")
+            repo.moveWidget("removed", "calendar", -1)
+            repo.updateWidgetClockAppearance("removed", "shared-id") { it.copy(showSeconds = true) }
+            assertEquals(before, store.data.first())
+        }
+        open { store, repo ->
+            val restored = repo.profileFlow.first()
+            assertEquals(raw, store.data.first()[KEY_ACTIVE_PROFILE_JSON])
+            assertEquals(1350, store.data.first()[night])
+            assertEquals(DuoPanes.ids, ActivePanes.resolve(restored).cells.map { it.id })
+            for ((id, original) in extra) {
+                val actual = restored.panes.getValue(id)
+                when (id) {
+                    "six_5" -> assertTrue(actual.activeWidget?.clockAppearance?.showSeconds == true)
+                    "six_3" -> assertEquals(original.withSafeIndex(1), actual)
+                    else -> assertEquals(original, actual)
+                }
+            }
+        }
+    }
+
     @Test fun dashboardKeepsLegacySnapshotAndIndependentStylesOnRestart() = runBlocking {
         val type = DuoWidgetType.SYSTEM_DASHBOARD
         val first = WidgetInstanceConfig(widgetType = type)

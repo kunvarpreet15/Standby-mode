@@ -41,7 +41,7 @@ internal object ProfileStorage {
         DuoWidgetType.CALENDAR, DuoWidgetType.WEATHER, DuoWidgetType.PHOTO_FRAME,
         DuoWidgetType.UNAVAILABLE // opaque records already round-trip in the original reader
     )
-    private val compatiblePanes = setOf(PaneConfig.PANE_LEFT, PaneConfig.PANE_RIGHT)
+    private val compatiblePanes = DuoPanes.ids
 
     private fun DisplayProfile.requiresExtended() =
         layoutMode != DisplayProfile.LAYOUT_DUO || panes.any { (id, pane) ->

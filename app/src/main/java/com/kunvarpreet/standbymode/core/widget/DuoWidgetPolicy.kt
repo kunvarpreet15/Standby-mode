@@ -9,9 +9,36 @@ import com.kunvarpreet.standbymode.core.display.DisplaySpace
  * deterministic initial selections, fallback recovery, and observer visibility decisions.
  */
 object DuoWidgetPolicy {
-    private fun needs(source: WidgetCatalog.Source, left: DuoWidgetType, right: DuoWidgetType) =
-        WidgetCatalog.definition(left)?.source == source || WidgetCatalog.definition(right)?.source == source
+    /** Only committed, selected instances contribute. Adjacent pager pages may be composed. */
+    internal class VisibleWidgets(
+        currentScreen: AppScreen,
+        foreground: Boolean,
+        private val space: DisplaySpace,
+        selected: List<DuoWidgetType>
+    ) {
+        private val active = foreground && currentScreen == AppScreen.CLOCK
+        val panesVisible = active && space == DisplaySpace.DUO_LAYOUT
+        private val types = if (panesVisible) selected else emptyList()
+        private fun needs(source: WidgetCatalog.Source) = types.any { WidgetCatalog.definition(it)?.source == source }
 
+        fun media(enabled: Boolean) = active && enabled &&
+            (space == DisplaySpace.FULLSCREEN_CLOCK || needs(WidgetCatalog.Source.MEDIA))
+
+        fun battery(pill: Boolean, keepAwake: Boolean, autoActivate: Boolean, source: LaunchSource) =
+            active && (pill || keepAwake || autoActivate || source == LaunchSource.AUTO_ACTIVATED ||
+                needs(WidgetCatalog.Source.BATTERY) || needs(WidgetCatalog.Source.SYSTEM))
+
+        fun calendar(enabled: Boolean) = types.any {
+            if (it == DuoWidgetType.SCHEDULE) WidgetCatalog.SCHEDULE_ENABLED
+            else enabled && WidgetCatalog.definition(it)?.source == WidgetCatalog.Source.CALENDAR
+        }
+
+        fun weather(enabled: Boolean) = enabled && needs(WidgetCatalog.Source.WEATHER)
+
+        fun fullscreenPhotos(enabled: Boolean) = active && enabled && space == DisplaySpace.PHOTO_FRAME
+
+        fun photos(enabled: Boolean) = fullscreenPhotos(enabled) || (enabled && needs(WidgetCatalog.Source.PHOTOS))
+    }
 
     /**
      * Resolves the list of available widgets for a given pane based on whether media player, calendar, weather, and photo frame are enabled.
@@ -85,10 +112,7 @@ object DuoWidgetPolicy {
         return available.first()
     }
 
-    /**
-     * Evaluates whether the MediaMiniWidget is actively visible on the user's screen.
-     * Media session observation is started only when this returns true.
-     */
+    // Compatibility entry points for callers that still supply a Duo pair.
     fun isMediaVisible(
         isPreferenceEnabled: Boolean,
         currentScreen: AppScreen,
@@ -96,25 +120,10 @@ object DuoWidgetPolicy {
         displaySpace: DisplaySpace,
         leftPaneWidget: DuoWidgetType,
         rightPaneWidget: DuoWidgetType
-    ): Boolean {
-        if (!isPreferenceEnabled || currentScreen != AppScreen.CLOCK || !isActivityForeground) {
-            return false
-        }
-        return when (displaySpace) {
-            DisplaySpace.FULLSCREEN_CLOCK -> true
-            DisplaySpace.DUO_LAYOUT -> {
-                needs(WidgetCatalog.Source.MEDIA, leftPaneWidget, rightPaneWidget)
-            }
-            DisplaySpace.PHOTO_FRAME -> false
-        }
-    }
+    ): Boolean = VisibleWidgets(
+        currentScreen, isActivityForeground, displaySpace, listOf(leftPaneWidget, rightPaneWidget)
+    ).media(isPreferenceEnabled)
 
-    /**
-     * Evaluates whether battery broadcast observation is needed.
-     * True if the small battery pill is enabled, keep screen awake is enabled (requiring power status),
-     * auto-activation on charge is enabled, an automatic session needs unplug events,
-     * or either Duo pane is displaying the dedicated battery widget.
-     */
     fun isBatteryObservationNeeded(
         showBatteryStatusPref: Boolean,
         keepScreenAwakePref: Boolean = false,
@@ -125,23 +134,10 @@ object DuoWidgetPolicy {
         leftPaneWidget: DuoWidgetType,
         rightPaneWidget: DuoWidgetType,
         launchSource: LaunchSource = LaunchSource.MANUAL
-    ): Boolean {
-        if (currentScreen != AppScreen.CLOCK || !isActivityForeground) {
-            return false
-        }
-        if (showBatteryStatusPref || keepScreenAwakePref || autoActivatePref || launchSource == LaunchSource.AUTO_ACTIVATED) {
-            return true
-        }
-        return displaySpace == DisplaySpace.DUO_LAYOUT && (
-            needs(WidgetCatalog.Source.BATTERY, leftPaneWidget, rightPaneWidget) ||
-                needs(WidgetCatalog.Source.SYSTEM, leftPaneWidget, rightPaneWidget)
-        )
-    }
+    ): Boolean = VisibleWidgets(
+        currentScreen, isActivityForeground, displaySpace, listOf(leftPaneWidget, rightPaneWidget)
+    ).battery(showBatteryStatusPref, keepScreenAwakePref, autoActivatePref, launchSource)
 
-    /**
-     * Evaluates whether the Calendar & Agenda widget is actively visible on the user's screen.
-     * Content observer registration and queries are active only when this returns true.
-     */
     fun isCalendarVisible(
         isPreferenceEnabled: Boolean,
         currentScreen: AppScreen,
@@ -149,21 +145,10 @@ object DuoWidgetPolicy {
         displaySpace: DisplaySpace,
         leftPaneWidget: DuoWidgetType,
         rightPaneWidget: DuoWidgetType
-    ): Boolean {
-        if (currentScreen != AppScreen.CLOCK || !isActivityForeground || displaySpace != DisplaySpace.DUO_LAYOUT) {
-            return false
-        }
-        fun usesCalendar(type: DuoWidgetType): Boolean {
-            if (WidgetCatalog.definition(type)?.source != WidgetCatalog.Source.CALENDAR) return false
-            return if (type == DuoWidgetType.SCHEDULE) WidgetCatalog.SCHEDULE_ENABLED else isPreferenceEnabled
-        }
-        return usesCalendar(leftPaneWidget) || usesCalendar(rightPaneWidget)
-    }
+    ): Boolean = VisibleWidgets(
+        currentScreen, isActivityForeground, displaySpace, listOf(leftPaneWidget, rightPaneWidget)
+    ).calendar(isPreferenceEnabled)
 
-    /**
-     * Evaluates whether the Weather & Forecast widget is actively visible on the user's screen.
-     * Location and forecast queries are active only when this returns true.
-     */
     fun isWeatherVisible(
         isPreferenceEnabled: Boolean,
         currentScreen: AppScreen,
@@ -171,19 +156,10 @@ object DuoWidgetPolicy {
         displaySpace: DisplaySpace,
         leftPaneWidget: DuoWidgetType,
         rightPaneWidget: DuoWidgetType
-    ): Boolean {
-        if (!isPreferenceEnabled || currentScreen != AppScreen.CLOCK || !isActivityForeground) {
-            return false
-        }
-        return displaySpace == DisplaySpace.DUO_LAYOUT && (
-            needs(WidgetCatalog.Source.WEATHER, leftPaneWidget, rightPaneWidget)
-        )
-    }
+    ): Boolean = VisibleWidgets(
+        currentScreen, isActivityForeground, displaySpace, listOf(leftPaneWidget, rightPaneWidget)
+    ).weather(isPreferenceEnabled)
 
-    /**
-     * Evaluates whether the Photo Frame widget is actively visible on the user's screen across any pane or space.
-     * Slideshow intervals and image decoding are active only when this returns true.
-     */
     fun isPhotoFrameVisible(
         isPreferenceEnabled: Boolean,
         currentScreen: AppScreen,
@@ -191,21 +167,9 @@ object DuoWidgetPolicy {
         displaySpace: DisplaySpace,
         leftPaneWidget: DuoWidgetType,
         rightPaneWidget: DuoWidgetType
-    ): Boolean {
-        if (!isPreferenceEnabled || !isActivityForeground) {
-            return false
-        }
-        if (currentScreen != AppScreen.CLOCK) {
-            return false
-        }
-        return when (displaySpace) {
-            DisplaySpace.PHOTO_FRAME -> true
-            DisplaySpace.DUO_LAYOUT -> {
-                needs(WidgetCatalog.Source.PHOTOS, leftPaneWidget, rightPaneWidget)
-            }
-            DisplaySpace.FULLSCREEN_CLOCK -> false
-        }
-    }
+    ): Boolean = VisibleWidgets(
+        currentScreen, isActivityForeground, displaySpace, listOf(leftPaneWidget, rightPaneWidget)
+    ).photos(isPreferenceEnabled)
 
     /**
      * Evaluates whether a specific Duo Layout pane's Photo Frame widget is actively visible.
