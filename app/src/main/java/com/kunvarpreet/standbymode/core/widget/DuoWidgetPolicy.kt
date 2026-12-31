@@ -149,12 +149,14 @@ object DuoWidgetPolicy {
         leftPaneWidget: DuoWidgetType,
         rightPaneWidget: DuoWidgetType
     ): Boolean {
-        if (!isPreferenceEnabled || currentScreen != AppScreen.CLOCK || !isActivityForeground) {
+        if (currentScreen != AppScreen.CLOCK || !isActivityForeground || displaySpace != DisplaySpace.DUO_LAYOUT) {
             return false
         }
-        return displaySpace == DisplaySpace.DUO_LAYOUT && (
-            needs(WidgetCatalog.Source.CALENDAR, leftPaneWidget, rightPaneWidget)
-        )
+        fun usesCalendar(type: DuoWidgetType): Boolean {
+            if (WidgetCatalog.definition(type)?.source != WidgetCatalog.Source.CALENDAR) return false
+            return if (type == DuoWidgetType.SCHEDULE) WidgetCatalog.SCHEDULE_ENABLED else isPreferenceEnabled
+        }
+        return usesCalendar(leftPaneWidget) || usesCalendar(rightPaneWidget)
     }
 
     /**

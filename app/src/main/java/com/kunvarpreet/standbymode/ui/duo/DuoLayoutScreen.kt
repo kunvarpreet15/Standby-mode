@@ -48,6 +48,7 @@ import com.kunvarpreet.standbymode.core.widget.duoClockStyle
 import com.kunvarpreet.standbymode.core.widget.panelStyle
 import com.kunvarpreet.standbymode.ui.battery.BatteryWidgetView
 import com.kunvarpreet.standbymode.ui.calendar.CalendarMiniWidget
+import com.kunvarpreet.standbymode.ui.calendar.ScheduleWidget
 import com.kunvarpreet.standbymode.ui.clock.AnalogClockDialView
 import com.kunvarpreet.standbymode.ui.clock.BatteryStatusPill
 import com.kunvarpreet.standbymode.ui.clock.BoldDigitalClockView
@@ -403,6 +404,16 @@ fun DuoWidgetRenderer(
                 modifier = modifier
             )
         }
+        WidgetCatalog.SCHEDULE -> ScheduleWidget(
+            uiState = calendarUiState,
+            style = widget.panelStyle,
+            accentColor = palette.accentColor,
+            isNightMode = preferences.isNightModeEnabled,
+            is24Hour = preferences.is24Hour,
+            onOpenPermissionSettings = onOpenCalendarPermissionSettings,
+            onRetry = onCalendarRetry,
+            modifier = modifier
+        )
         WidgetCatalog.CALENDAR -> {
             CalendarMiniWidget(
                 style = widget.panelStyle,

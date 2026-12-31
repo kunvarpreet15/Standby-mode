@@ -9,7 +9,7 @@ enum class BatteryStyle(val key: String, val label: String) {
     MINIMAL("minimal", "Minimal")
 }
 
-/** Stable schema-2 wire names are independent of picker labels and lowercase preference IDs. */
+/** Stable wire names are independent of picker labels and lowercase preference IDs. */
 enum class WidgetCatalog(
     val type: DuoWidgetType,
     val wireName: String,
@@ -20,18 +20,21 @@ enum class WidgetCatalog(
     MEDIA(DuoWidgetType.MEDIA, "MEDIA", Source.MEDIA),
     CALENDAR(DuoWidgetType.CALENDAR, "CALENDAR", Source.CALENDAR),
     WEATHER(DuoWidgetType.WEATHER, "WEATHER", Source.WEATHER),
-    PHOTOS(DuoWidgetType.PHOTO_FRAME, "PHOTO_FRAME", Source.PHOTOS);
+    PHOTOS(DuoWidgetType.PHOTO_FRAME, "PHOTO_FRAME", Source.PHOTOS),
+    SCHEDULE(DuoWidgetType.SCHEDULE, "SCHEDULE", Source.CALENDAR);
 
     enum class Source { TIME, BATTERY, MEDIA, CALENDAR, WEATHER, PHOTOS }
 
     companion object {
+        const val SCHEDULE_ENABLED = true
         const val BATTERY_STYLES_ENABLED = true
         private const val STYLE_KEY = "appearance.style"
         private val byType = entries.associateBy { it.type }
         private val byName = entries.associateBy { it.wireName }
 
         fun definition(type: DuoWidgetType) = byType[type]
-        fun decode(name: String) = byName[name]?.type ?: DuoWidgetType.UNAVAILABLE
+        fun decode(name: String) = byName[name]?.takeIf { it != SCHEDULE || SCHEDULE_ENABLED }?.type
+            ?: DuoWidgetType.UNAVAILABLE
 
         fun batteryStyle(widget: WidgetInstanceConfig): BatteryStyle {
             if (!BATTERY_STYLES_ENABLED || widget.widgetType != DuoWidgetType.BATTERY_STATUS) {

@@ -64,7 +64,8 @@ sealed interface CalendarAgendaUiState {
     data class Loaded(
         val monthData: CalendarMonthData,
         val nextEvent: CalendarEventItem?,
-        val eventsByDay: Map<Int, List<CalendarEventItem>> = emptyMap()
+        val eventsByDay: Map<Int, List<CalendarEventItem>> = emptyMap(),
+        val upcoming: List<CalendarEventItem> = listOfNotNull(nextEvent)
     ) : CalendarAgendaUiState
 
     data class Error(

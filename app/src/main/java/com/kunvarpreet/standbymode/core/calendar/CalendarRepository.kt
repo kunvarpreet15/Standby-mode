@@ -92,6 +92,10 @@ class CalendarRepository(
 
         clockJob = scope.launch {
             timeFlow(context).collect { instant ->
+                if (!hasCalendarPermission()) {
+                    permissionLost()
+                    return@collect
+                }
                 val zone = ZoneId.systemDefault()
                 val date = instant.atZone(zone).toLocalDate()
                 if (date != loadedDate || zone != loadedZone) {
@@ -99,7 +103,8 @@ class CalendarRepository(
                 } else {
                     val loaded = _uiState.value as? CalendarAgendaUiState.Loaded
                     if (loaded != null) {
-                        _uiState.value = loaded.copy(nextEvent = CalendarLogic.selectNextEvent(loadedEvents, instant.toEpochMilli()))
+                        val upcoming = CalendarLogic.upcomingEvents(loadedEvents, instant.toEpochMilli())
+                        _uiState.value = loaded.copy(nextEvent = upcoming.firstOrNull(), upcoming = upcoming)
                     }
                 }
             }
@@ -136,8 +141,7 @@ class CalendarRepository(
         if (!isObserving) return
         activeQueryJob?.cancel()
         if (!hasCalendarPermission()) {
-            loadedEvents = emptyList()
-            _uiState.value = CalendarAgendaUiState.PermissionRequired()
+            permissionLost()
             return
         }
 
@@ -146,9 +150,14 @@ class CalendarRepository(
         }
     }
 
+    private fun permissionLost() {
+        stopObserving()
+        _uiState.value = CalendarAgendaUiState.PermissionRequired()
+    }
+
     private suspend fun queryCalendar() {
         if (!hasCalendarPermission()) {
-            _uiState.value = CalendarAgendaUiState.PermissionRequired()
+            permissionLost()
             return
         }
 
@@ -164,8 +173,7 @@ class CalendarRepository(
                 instances to CalendarLogic.eventsByDay(instances, currentYearMonth, zoneId)
             }
             if (!hasCalendarPermission()) {
-                loadedEvents = emptyList()
-                _uiState.value = CalendarAgendaUiState.PermissionRequired()
+                permissionLost()
                 return
             }
 
@@ -173,24 +181,20 @@ class CalendarRepository(
             loadedZone = zoneId
             loadedEvents = events
             val monthData = CalendarLogic.buildMonthData(currentYearMonth, today, locale, byDay.keys)
-            val nextEvent = CalendarLogic.selectNextEvent(events, nowMillis)
+            val upcoming = CalendarLogic.upcomingEvents(events, nowMillis)
 
             _uiState.value = if (events.isEmpty()) {
                 CalendarAgendaUiState.Empty(monthData)
             } else {
-                CalendarAgendaUiState.Loaded(monthData, nextEvent, byDay)
+                CalendarAgendaUiState.Loaded(monthData, upcoming.firstOrNull(), byDay, upcoming)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: SecurityException) {
-            loadedEvents = emptyList()
-            Log.w(tag, "Calendar permission revoked during query", e)
-            _uiState.value = CalendarAgendaUiState.PermissionRequired()
+            permissionLost()
         } catch (e: Exception) {
-            Log.e(tag, "Error querying calendar provider", e)
-            _uiState.value = CalendarAgendaUiState.Error(
-                message = e.localizedMessage ?: "Failed to read calendar data"
-            )
+            Log.e(tag, "Error querying calendar provider")
+            _uiState.value = CalendarAgendaUiState.Error("Failed to read calendar data")
         }
     }
 

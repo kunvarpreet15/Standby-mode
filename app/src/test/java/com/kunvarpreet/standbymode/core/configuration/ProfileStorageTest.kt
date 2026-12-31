@@ -13,6 +13,8 @@ import com.kunvarpreet.standbymode.core.configuration.DisplayProfileRepository.C
 import com.kunvarpreet.standbymode.core.preferences.ClockFaceType
 import com.kunvarpreet.standbymode.core.preferences.DuoProfileMigration
 import com.kunvarpreet.standbymode.core.widget.BatteryStyle
+import com.kunvarpreet.standbymode.core.widget.DuoPanelStyle
+import com.kunvarpreet.standbymode.core.widget.panelStyle
 import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
 import com.kunvarpreet.standbymode.core.widget.WidgetCatalog
 import kotlinx.coroutines.CoroutineScope
@@ -61,6 +63,31 @@ class ProfileStorageTest {
             block(store, DisplayProfileRepository(store))
         } finally {
             job.cancelAndJoin()
+        }
+    }
+
+    @Test fun scheduleIsOptInAndSurvivesCalendarRemovalAndRestart() = runBlocking {
+        val schedule = WidgetInstanceConfig(widgetType = DuoWidgetType.SCHEDULE)
+        open(migrate = false) { store, repo ->
+            store.edit { it[KEY_ACTIVE_PROFILE_JSON] = raw }
+            assertTrue(repo.profileFlow.first().panes.values.none { pane ->
+                pane.widgets.any { it.widgetType == DuoWidgetType.SCHEDULE }
+            })
+            assertNull(store.data.first()[v3])
+            repo.addWidgetToPane(left, schedule, select = true)
+            assertEquals(DuoPanelStyle.LARGE_EVENT, repo.profileFlow.first().panes.getValue(left).activeWidget?.panelStyle)
+            repo.updatePanelStyle(left, schedule.instanceId, schedule.widgetType, DuoPanelStyle.TIMELINE)
+            for (enabled in listOf(true, false)) {
+                store.edit { assertTrue(DisplayProfileRepository.setWidgetEnabled(it, DuoWidgetType.CALENDAR, enabled)) }
+            }
+        }
+        open { store, repo ->
+            assertEquals(raw, store.data.first()[KEY_ACTIVE_PROFILE_JSON])
+            val profile = repo.profileFlow.first()
+            assertTrue(profile.panes.values.none { pane -> pane.widgets.any { it.widgetType == DuoWidgetType.CALENDAR } })
+            val selected = profile.panes.getValue(left).activeWidget
+            assertEquals(schedule.instanceId, selected?.instanceId)
+            assertEquals(DuoPanelStyle.TIMELINE, selected?.panelStyle)
         }
     }
 

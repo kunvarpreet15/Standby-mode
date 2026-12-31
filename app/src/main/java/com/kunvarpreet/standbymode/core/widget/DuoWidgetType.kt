@@ -38,6 +38,7 @@ enum class DuoWidgetType(
         displayName = "Photo Frame",
         accessibilityName = "Photo frame widget"
     ),
+    SCHEDULE("schedule", "Schedule", "Schedule widget"),
     UNAVAILABLE("unavailable", "Unavailable", "Unavailable widget");
 
     companion object {

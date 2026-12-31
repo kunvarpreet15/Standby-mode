@@ -52,6 +52,7 @@ internal fun PaneEditor(
     pane: PaneConfig,
     repository: DisplayProfileRepository,
     scope: CoroutineScope,
+    allowExtended: Boolean = true,
     onDismiss: () -> Unit
 ) {
     val id = pane.paneId
@@ -86,6 +87,13 @@ internal fun PaneEditor(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     WidgetCatalog.entries.forEach { entry ->
+                        if (entry == WidgetCatalog.SCHEDULE) {
+                            if (!WidgetCatalog.SCHEDULE_ENABLED) return@forEach
+                            if (!allowExtended) {
+                                Text("Switch to the newer layout in Settings to add Schedule.")
+                                return@forEach
+                            }
+                        }
                         val type = entry.type
                         TextButton(onClick = {
                             val widget = WidgetInstanceConfig(widgetType = type)

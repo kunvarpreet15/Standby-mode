@@ -154,20 +154,15 @@ object CalendarLogic {
     fun selectNextEvent(
         events: List<CalendarEventItem>,
         nowMillis: Long
-    ): CalendarEventItem? {
-        val activeOrUpcoming = events
-            .filter { it.endMillis > nowMillis && it.startMillis > 0L }
-            .map { event ->
-                val isOngoing = event.startMillis <= nowMillis && event.endMillis > nowMillis
-                event.copy(isOngoing = isOngoing)
-            }
-            .sortedWith(
-                compareBy<CalendarEventItem> { !it.isOngoing }
-                    .thenBy { it.startMillis }
-                    .thenBy { it.endMillis }
-            )
+    ): CalendarEventItem? = upcomingEvents(events, nowMillis).firstOrNull()
 
-        return activeOrUpcoming.firstOrNull()
+    // Occurrences of a recurring event share an ID. Keep each occurrence in provider order on ties.
+    internal fun upcomingEvents(events: List<CalendarEventItem>, nowMillis: Long): List<CalendarEventItem> {
+        return events
+            .filter { it.endMillis > nowMillis && it.startMillis > 0L }
+            .sortedWith(compareBy<CalendarEventItem> { it.startMillis }.thenBy { it.endMillis })
+            .take(4)
+            .map { it.copy(isOngoing = it.startMillis <= nowMillis) }
     }
 
     /**

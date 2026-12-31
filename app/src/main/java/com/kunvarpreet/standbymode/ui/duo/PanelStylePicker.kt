@@ -34,6 +34,7 @@ import com.kunvarpreet.standbymode.core.widget.DuoPanelStyle
 import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
 import com.kunvarpreet.standbymode.core.widget.panelStyle
 import com.kunvarpreet.standbymode.ui.calendar.CalendarMiniWidget
+import com.kunvarpreet.standbymode.ui.calendar.ScheduleWidget
 import com.kunvarpreet.standbymode.ui.media.MediaMiniWidget
 import com.kunvarpreet.standbymode.ui.theme.StandByAccentOrange
 import java.time.LocalDate
@@ -62,7 +63,7 @@ internal fun PanelStylePicker(widget: WidgetInstanceConfig, onApply: (DuoPanelSt
                 }
                 Box(Modifier.fillMaxWidth().height(286.dp).background(Color.Black),
                     contentAlignment = Alignment.Center) {
-                    if (type == DuoWidgetType.MEDIA) MediaSample(selected) else CalendarSample(selected)
+                    if (type == DuoWidgetType.MEDIA) MediaSample(selected) else CalendarSample(selected, type)
                 }
             }
         },
@@ -91,7 +92,7 @@ private fun MediaSample(style: DuoPanelStyle) {
 }
 
 @Composable
-private fun CalendarSample(style: DuoPanelStyle) {
+private fun CalendarSample(style: DuoPanelStyle, type: DuoWidgetType) {
     val locale = LocalLocale.current.platformLocale
     val sample = remember(locale) {
         val today = LocalDate.now()
@@ -103,5 +104,9 @@ private fun CalendarSample(style: DuoPanelStyle) {
             mapOf(today.dayOfMonth to listOf(event))
         )
     }
-    CalendarMiniWidget(uiState = sample, accentColor = StandByAccentOrange, style = style)
+    if (type == DuoWidgetType.SCHEDULE) {
+        val first = requireNotNull(sample.nextEvent)
+        val second = CalendarEventItem(2, "Team sync", first.endMillis, first.endMillis + 1800000L)
+        ScheduleWidget(sample.copy(upcoming = listOf(first, second)), style, StandByAccentOrange)
+    } else CalendarMiniWidget(uiState = sample, accentColor = StandByAccentOrange, style = style)
 }

@@ -108,6 +108,7 @@ import com.kunvarpreet.standbymode.ui.clock.RetroFlipClockView
 import com.kunvarpreet.standbymode.ui.display.PageDotsIndicator
 import com.kunvarpreet.standbymode.ui.duo.ClockStylePicker
 import com.kunvarpreet.standbymode.ui.duo.DuoLayoutScreen
+import com.kunvarpreet.standbymode.core.configuration.ProfileSlot
 import com.kunvarpreet.standbymode.ui.duo.PaneEditor
 import com.kunvarpreet.standbymode.ui.media.MediaMiniWidget
 import com.kunvarpreet.standbymode.ui.onboarding.OnboardingScreen
@@ -488,8 +489,9 @@ fun StandByAppShell(
 
     val mediaWidgetUiState by mediaSessionRepository.uiStateFlow.collectAsState()
 
+    // The editor can add Calendar directly. The active panes are authoritative for both widgets.
     val shouldObserveCalendar = DuoWidgetPolicy.isCalendarVisible(
-        isPreferenceEnabled = true,
+        isPreferenceEnabled = leftPaneWidget == DuoWidgetType.CALENDAR || rightPaneWidget == DuoWidgetType.CALENDAR,
         currentScreen = currentScreen,
         isActivityForeground = isActivityForeground,
         displaySpace = currentDisplaySpace,
@@ -679,7 +681,10 @@ fun StandByAppShell(
                 else -> null
             }
             if (editingPane != null && !profile.isReadOnly) {
-                PaneEditor(editingPane, profileRepository, coroutineScope) { editingPaneId = null }
+                PaneEditor(
+                    editingPane, profileRepository, coroutineScope,
+                    allowExtended = storage.slot == ProfileSlot.EXTENDED || storage.alternative == null
+                ) { editingPaneId = null }
             }
             BedsideBrightness(window, preferences.nightSchedule, isActivityForeground) { night, touch ->
                 FullscreenClockScreen(
