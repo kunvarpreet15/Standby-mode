@@ -42,8 +42,10 @@ import com.kunvarpreet.standbymode.core.time.FormattedTime
 import com.kunvarpreet.standbymode.core.time.TimeFormatter
 import com.kunvarpreet.standbymode.core.weather.WeatherUiState
 import com.kunvarpreet.standbymode.core.widget.DuoClockStyle
+import com.kunvarpreet.standbymode.core.widget.DuoPanelStyle
 import com.kunvarpreet.standbymode.core.widget.WidgetCatalog
 import com.kunvarpreet.standbymode.core.widget.duoClockStyle
+import com.kunvarpreet.standbymode.core.widget.panelStyle
 import com.kunvarpreet.standbymode.ui.battery.BatteryWidgetView
 import com.kunvarpreet.standbymode.ui.calendar.CalendarMiniWidget
 import com.kunvarpreet.standbymode.ui.clock.AnalogClockDialView
@@ -388,6 +390,7 @@ fun DuoWidgetRenderer(
         }
         WidgetCatalog.MEDIA -> {
             DuoSecondaryPane(
+                style = widget.panelStyle,
                 preferences = preferences.copy(showMediaPlayer = true),
                 palette = palette,
                 mediaWidgetUiState = mediaWidgetUiState,
@@ -402,6 +405,7 @@ fun DuoWidgetRenderer(
         }
         WidgetCatalog.CALENDAR -> {
             CalendarMiniWidget(
+                style = widget.panelStyle,
                 uiState = calendarUiState,
                 accentColor = palette.accentColor,
                 isNightMode = preferences.isNightModeEnabled,
@@ -570,7 +574,8 @@ fun DuoSecondaryPane(
     onMediaSeek: (Long) -> Unit,
     onOpenMediaPermissionSettings: () -> Unit,
     onOpenSettings: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    style: DuoPanelStyle = DuoPanelStyle.ORIGINAL
 ) {
     Box(
         modifier = modifier
@@ -585,6 +590,7 @@ fun DuoSecondaryPane(
     ) {
         if (preferences.showMediaPlayer) {
             MediaMiniWidget(
+                style = style,
                 uiState = mediaWidgetUiState,
                 isNightMode = preferences.isNightModeEnabled,
                 accentColor = palette.accentColor,

@@ -22,6 +22,11 @@ Open **StandBy Mode** and follow the setup screens. You can skip all optional pe
 
 **Customize a battery widget** by pressing and holding its Duo pane. Select the Battery widget in the pane editor, then tap **Battery style**. Preview Original, Ring, Bar, or Minimal and tap **Apply**. Each copy remembers its own style. Choose Original to restore the standard card.
 
+**Customize Media or Calendar** by pressing and holding a Duo pane. Select the widget, tap **Media style** or **Calendar style** and choose **Apply** after previewing. Each widget remembers its own choice. Select **Original** to restore the standard view.
+
+- Media offers Compact, Album Art and Minimal. Seeking is available when the player supports it. Night Mode displays album covers in dim red.
+- Calendar offers Classic, Minimal and Agenda. Tap a date in Classic or Minimal to open its events. In Agenda, tap a date to update the list, then tap the list or the selected date to see all events.
+
 For a nightstand, try **Night Mode** for a red display against black. **Scheduled dimming** lowers brightness during the hours you choose. Tap the dimmed display to brighten it for 15 seconds.
 
 ## Charging setup

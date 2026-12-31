@@ -114,8 +114,15 @@ object CalendarLogic {
         events: List<CalendarEventItem>,
         yearMonth: YearMonth,
         zoneId: ZoneId
-    ): Set<Int> {
-        val result = mutableSetOf<Int>()
+    ): Set<Int> = eventsByDay(events, yearMonth, zoneId).keys
+
+    /** Index only this month. All-day times have already been converted to local midnight. */
+    fun eventsByDay(
+        events: List<CalendarEventItem>,
+        yearMonth: YearMonth,
+        zoneId: ZoneId
+    ): Map<Int, List<CalendarEventItem>> {
+        val result = mutableMapOf<Int, MutableList<CalendarEventItem>>()
 
         for (event in events) {
             if (event.startMillis <= 0L && event.endMillis <= 0L) continue
@@ -127,11 +134,14 @@ object CalendarLogic {
             var curr = maxOf(startDate, yearMonth.atDay(1))
             val last = minOf(endDate, yearMonth.atEndOfMonth())
             while (!curr.isAfter(last)) {
-                result.add(curr.dayOfMonth)
+                result.getOrPut(curr.dayOfMonth) { mutableListOf() }.add(event)
                 curr = curr.plusDays(1)
             }
         }
 
+        val order = compareByDescending<CalendarEventItem> { it.isAllDay }
+            .thenBy { it.startMillis }.thenBy { it.endMillis }
+        result.values.forEach { it.sortWith(order) }
         return result
     }
 

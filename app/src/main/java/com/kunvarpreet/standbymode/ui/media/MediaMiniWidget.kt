@@ -39,6 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -60,6 +62,7 @@ import com.kunvarpreet.standbymode.R
 import com.kunvarpreet.standbymode.core.media.MediaPlaybackInfo
 import com.kunvarpreet.standbymode.core.media.MediaSessionPolicy
 import com.kunvarpreet.standbymode.core.media.MediaWidgetUiState
+import com.kunvarpreet.standbymode.core.widget.DuoPanelStyle
 import com.kunvarpreet.standbymode.ui.theme.StandByBorder
 import com.kunvarpreet.standbymode.ui.theme.StandByNightSurface
 import com.kunvarpreet.standbymode.ui.theme.StandByNightText
@@ -86,13 +89,20 @@ fun MediaMiniWidget(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onSeek: (Long) -> Unit = {},
-    onOpenPermissionSettings: () -> Unit = {}
+    onOpenPermissionSettings: () -> Unit = {},
+    style: DuoPanelStyle = DuoPanelStyle.ORIGINAL
 ) {
     val surfaceColor = if (isNightMode) StandByNightSurface else StandBySurfaceCard
     val borderColor = if (isNightMode) StandByNightSurface else StandByBorder
     val primaryTextColor = if (isNightMode) StandByNightText else StandByTextPrimary
     val mutedTextColor = if (isNightMode) StandByNightTextMuted else StandByTextMuted
     val activeAccentColor = if (isNightMode) StandByNightText else accentColor
+
+    if (style != DuoPanelStyle.ORIGINAL && uiState is MediaWidgetUiState.ActiveSession) {
+        StyledMedia(uiState.info, style, primaryTextColor, mutedTextColor, activeAccentColor,
+            isNightMode, onPlayPause, onPrevious, onNext, onSeek, modifier)
+        return
+    }
 
     val hasValidProgress = uiState is MediaWidgetUiState.ActiveSession && uiState.info.hasValidProgress
     val widgetHeight = if (hasValidProgress) 76.dp else 60.dp
@@ -196,79 +206,7 @@ private fun ActiveSessionControls(
                 )
             }
 
-            // Transport Controls
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(0.dp)
-            ) {
-                val buttonSize = if (info.hasValidProgress) 36.dp else 44.dp
-                val iconSize = if (info.hasValidProgress) 18.dp else 20.dp
-                val playIconSize = if (info.hasValidProgress) 20.dp else 22.dp
-
-                // Previous Track Button
-                val prevAlpha = if (info.canSkipPrevious) 1f else 0.35f
-                IconButton(
-                    onClick = onPrevious,
-                    enabled = info.canSkipPrevious,
-                    modifier = Modifier
-                        .size(buttonSize)
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = "Previous track"
-                        }
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_skip_previous),
-                        contentDescription = null,
-                        tint = primaryText.copy(alpha = prevAlpha),
-                        modifier = Modifier.size(iconSize)
-                    )
-                }
-
-                // Play / Pause Button
-                val playPauseAlpha = if (info.canPlayPause) 1f else 0.35f
-                val isPlaying = info.isPlaying
-                val playPauseIconRes = if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play
-                val playPauseDesc = if (isPlaying) "Pause" else "Play"
-
-                IconButton(
-                    onClick = onPlayPause,
-                    enabled = info.canPlayPause,
-                    modifier = Modifier
-                        .size(buttonSize)
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = playPauseDesc
-                        }
-                ) {
-                    Icon(
-                        painter = painterResource(id = playPauseIconRes),
-                        contentDescription = null,
-                        tint = accentColor.copy(alpha = playPauseAlpha),
-                        modifier = Modifier.size(playIconSize)
-                    )
-                }
-
-                // Next Track Button
-                val nextAlpha = if (info.canSkipNext) 1f else 0.35f
-                IconButton(
-                    onClick = onNext,
-                    enabled = info.canSkipNext,
-                    modifier = Modifier
-                        .size(buttonSize)
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = "Next track"
-                        }
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_skip_next),
-                        contentDescription = null,
-                        tint = primaryText.copy(alpha = nextAlpha),
-                        modifier = Modifier.size(iconSize)
-                    )
-                }
-            }
+            TransportControls(info, primaryText, accentColor, onPlayPause, onPrevious, onNext)
         }
 
         // Bottom Row: Playback Progress (only if valid progress is present)
@@ -286,7 +224,92 @@ private fun ActiveSessionControls(
 }
 
 @Composable
-private fun MediaProgressRow(
+internal fun TransportControls(
+    info: MediaPlaybackInfo,
+    primaryText: Color,
+    accentColor: Color,
+    onPlayPause: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    expanded: Boolean = false
+) {
+    // Transport Controls
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(0.dp)
+    ) {
+        val buttonSize = if (expanded) 48.dp else if (info.hasValidProgress) 36.dp else 44.dp
+        val iconSize = if (expanded) 24.dp else if (info.hasValidProgress) 18.dp else 20.dp
+        val playIconSize = if (expanded) 30.dp else if (info.hasValidProgress) 20.dp else 22.dp
+
+        // Previous Track Button
+        val prevAlpha = if (info.canSkipPrevious) 1f else 0.35f
+        IconButton(
+            onClick = onPrevious,
+            enabled = info.canSkipPrevious,
+            modifier = Modifier
+                .size(buttonSize)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "Previous track"
+                }
+        ) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_skip_previous),
+                contentDescription = null,
+                tint = primaryText.copy(alpha = prevAlpha),
+                modifier = Modifier.size(iconSize)
+            )
+        }
+
+        // Play / Pause Button
+        val playPauseAlpha = if (info.canPlayPause) 1f else 0.35f
+        val isPlaying = info.isPlaying
+        val playPauseIconRes = if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play
+        val playPauseDesc = if (isPlaying) "Pause" else "Play"
+
+        IconButton(
+            onClick = onPlayPause,
+            enabled = info.canPlayPause,
+            modifier = Modifier
+                .size(buttonSize)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = playPauseDesc
+                }
+        ) {
+            Icon(
+                painter = painterResource(id = playPauseIconRes),
+                contentDescription = null,
+                tint = accentColor.copy(alpha = playPauseAlpha),
+                modifier = Modifier.size(playIconSize)
+            )
+        }
+
+        // Next Track Button
+        val nextAlpha = if (info.canSkipNext) 1f else 0.35f
+        IconButton(
+            onClick = onNext,
+            enabled = info.canSkipNext,
+            modifier = Modifier
+                .size(buttonSize)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "Next track"
+                }
+        ) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_skip_next),
+                contentDescription = null,
+                tint = primaryText.copy(alpha = nextAlpha),
+                modifier = Modifier.size(iconSize)
+            )
+        }
+    }
+}
+
+@Composable
+internal fun MediaProgressRow(
     info: MediaPlaybackInfo,
     primaryText: Color,
     mutedText: Color,
@@ -532,15 +555,25 @@ private fun NonInteractiveProgressBar(
 }
 
 @Composable
-private fun AlbumArtwork(
+internal fun AlbumArtwork(
     bitmap: Bitmap?,
     tint: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    night: Boolean = false
 ) {
-    if (bitmap != null) {
+    if (bitmap != null && !bitmap.isRecycled) {
         Image(
             bitmap = bitmap.asImageBitmap(),
             contentDescription = "Album artwork",
+            colorFilter = if (night) remember {
+                // Map luminance to dim red without copying the session bitmap.
+                ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+                    0.16f, 0.39f, 0.07f, 0f, 0f,
+                    0f, 0f, 0f, 0f, 0f,
+                    0f, 0f, 0f, 0f, 0f,
+                    0f, 0f, 0f, 1f, 0f
+                )))
+            } else null,
             contentScale = ContentScale.Crop,
             modifier = modifier
         )

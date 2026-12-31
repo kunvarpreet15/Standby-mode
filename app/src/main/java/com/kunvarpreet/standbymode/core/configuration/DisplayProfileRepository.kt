@@ -12,9 +12,11 @@ import com.kunvarpreet.standbymode.core.preferences.ClockFaceType
 import com.kunvarpreet.standbymode.core.preferences.clockDataStore
 import com.kunvarpreet.standbymode.core.widget.BatteryStyle
 import com.kunvarpreet.standbymode.core.widget.DuoClockStyle
+import com.kunvarpreet.standbymode.core.widget.DuoPanelStyle
 import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
 import com.kunvarpreet.standbymode.core.widget.WidgetCatalog
 import com.kunvarpreet.standbymode.core.widget.withClockStyle
+import com.kunvarpreet.standbymode.core.widget.withPanelStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -212,6 +214,13 @@ class DisplayProfileRepository(
 
     suspend fun updateClockStyle(paneId: String, instanceId: String, face: ClockFaceType, style: DuoClockStyle) =
         updateStyle(paneId, instanceId) { it.withClockStyle(face, style) }
+
+    suspend fun updatePanelStyle(
+        paneId: String,
+        instanceId: String,
+        type: DuoWidgetType,
+        style: DuoPanelStyle
+    ) = updateStyle(paneId, instanceId) { it.withPanelStyle(type, style) }
 
     private suspend fun updateStyle(
         paneId: String,

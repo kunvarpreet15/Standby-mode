@@ -123,6 +123,7 @@ class CalendarRepository(
         clockJob?.cancel()
         loadedDate = null
         loadedEvents = emptyList()
+        if (_uiState.value is CalendarAgendaUiState.Loaded) _uiState.value = CalendarAgendaUiState.Loading
         contentObserver = null
         activeQueryJob?.cancel()
         activeQueryJob = null
@@ -133,12 +134,13 @@ class CalendarRepository(
      */
     fun refresh() {
         if (!isObserving) return
+        activeQueryJob?.cancel()
         if (!hasCalendarPermission()) {
+            loadedEvents = emptyList()
             _uiState.value = CalendarAgendaUiState.PermissionRequired()
             return
         }
 
-        activeQueryJob?.cancel()
         activeQueryJob = scope.launch {
             queryCalendar()
         }
@@ -157,25 +159,31 @@ class CalendarRepository(
         val locale = Locale.getDefault()
 
         try {
-            val events = withContext(ioDispatcher) {
-                queryInstances(currentYearMonth, nowMillis, zoneId)
+            val (events, byDay) = withContext(ioDispatcher) {
+                val instances = queryInstances(currentYearMonth, nowMillis, zoneId)
+                instances to CalendarLogic.eventsByDay(instances, currentYearMonth, zoneId)
+            }
+            if (!hasCalendarPermission()) {
+                loadedEvents = emptyList()
+                _uiState.value = CalendarAgendaUiState.PermissionRequired()
+                return
             }
 
             loadedDate = today
             loadedZone = zoneId
             loadedEvents = events
-            val eventDays = CalendarLogic.calculateEventDays(events, currentYearMonth, zoneId)
-            val monthData = CalendarLogic.buildMonthData(currentYearMonth, today, locale, eventDays)
+            val monthData = CalendarLogic.buildMonthData(currentYearMonth, today, locale, byDay.keys)
             val nextEvent = CalendarLogic.selectNextEvent(events, nowMillis)
 
             _uiState.value = if (events.isEmpty()) {
                 CalendarAgendaUiState.Empty(monthData)
             } else {
-                CalendarAgendaUiState.Loaded(monthData, nextEvent)
+                CalendarAgendaUiState.Loaded(monthData, nextEvent, byDay)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: SecurityException) {
+            loadedEvents = emptyList()
             Log.w(tag, "Calendar permission revoked during query", e)
             _uiState.value = CalendarAgendaUiState.PermissionRequired()
         } catch (e: Exception) {

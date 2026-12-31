@@ -41,6 +41,7 @@ import com.kunvarpreet.standbymode.core.calendar.CalendarDayItem
 import com.kunvarpreet.standbymode.core.calendar.CalendarEventItem
 import com.kunvarpreet.standbymode.core.calendar.CalendarLogic
 import com.kunvarpreet.standbymode.core.calendar.CalendarMonthData
+import com.kunvarpreet.standbymode.core.widget.DuoPanelStyle
 import com.kunvarpreet.standbymode.ui.theme.StandByBorder
 import com.kunvarpreet.standbymode.ui.theme.StandByNightSurface
 import com.kunvarpreet.standbymode.ui.theme.StandByNightText
@@ -63,8 +64,21 @@ fun CalendarMiniWidget(
     isNightMode: Boolean = false,
     is24Hour: Boolean = false,
     onOpenPermissionSettings: () -> Unit = {},
-    onRetry: () -> Unit = {}
+    onRetry: () -> Unit = {},
+    style: DuoPanelStyle = DuoPanelStyle.ORIGINAL
 ) {
+    if (style != DuoPanelStyle.ORIGINAL) {
+        val month = when (uiState) {
+            is CalendarAgendaUiState.Loaded -> uiState.monthData
+            is CalendarAgendaUiState.Empty -> uiState.monthData
+            else -> null
+        }
+        if (month != null) {
+            StyledCalendar(month, uiState as? CalendarAgendaUiState.Loaded, style,
+                accentColor, isNightMode, is24Hour, modifier)
+            return
+        }
+    }
     val surfaceColor = if (isNightMode) StandByNightSurface else StandBySurfaceCard
     val borderColor = if (isNightMode) StandByNightSurface else StandByBorder
     val primaryTextColor = if (isNightMode) StandByNightText else StandByTextPrimary

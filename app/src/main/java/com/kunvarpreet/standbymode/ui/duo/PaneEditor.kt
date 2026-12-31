@@ -150,6 +150,11 @@ internal fun PaneEditor(
                         Text("Battery style · " + WidgetCatalog.batteryStyle(active).label)
                     }
                 }
+                if (active != null) {
+                    PanelStylePicker(active) { style ->
+                        scope.launch { repository.updatePanelStyle(id, active.instanceId, active.widgetType, style) }
+                    }
+                }
                 if (active?.widgetType == DuoWidgetType.CLOCK) {
                     ClockEditor(active, onStyle = { face, style ->
                         scope.launch { repository.updateClockStyle(id, active.instanceId, face, style) }
