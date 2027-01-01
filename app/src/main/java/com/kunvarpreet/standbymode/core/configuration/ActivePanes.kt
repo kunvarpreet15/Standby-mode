@@ -26,6 +26,9 @@ internal object DuoPanes {
 
 /** A read-only projection. Missing slots are empty until the user adds a widget. */
 internal class ActivePanes private constructor(val layout: String, val cells: List<PaneCell>) {
+    val columns = DashboardLayout.columns(layout)
+    val isGrid = columns > 0
+    val name = DashboardLayout.name(layout)
     val types = cells.mapNotNull { it.selected?.widgetType }
     val clocks = cells.filter { it.selected?.widgetType == DuoWidgetType.CLOCK }
     val needsSeconds = clocks.any {
@@ -40,19 +43,15 @@ internal class ActivePanes private constructor(val layout: String, val cells: Li
     fun clock(id: String) = clocks.firstOrNull { it.id == id }
 
     companion object {
-        // DashboardLayout gates production grids by mode and measured space. Six remains test-only.
+        // An unsupported mode or insufficient space never rewrites the saved selection.
         fun resolve(profile: DisplayProfile, gridsEnabled: Boolean = false): ActivePanes {
             fun pane(id: String) = profile.getPane(id) ?: PaneConfig(id)
             if (gridsEnabled) {
-                val columns = when (profile.layoutMode) {
-                    DisplayProfile.LAYOUT_QUAD -> 2
-                    DisplayProfile.LAYOUT_SIX -> 3
-                    else -> 0
-                }
+                val columns = DashboardLayout.columns(profile.layoutMode)
                 if (columns > 0) {
-                    val prefix = profile.layoutMode.lowercase()
-                    return ActivePanes(profile.layoutMode, List(columns * 2) { index ->
-                        PaneCell(pane("${prefix}_$index"), "Row ${index / columns + 1}, column ${index % columns + 1}")
+                    val ids = DashboardLayout.gridIds(profile.layoutMode)
+                    return ActivePanes(profile.layoutMode, ids.mapIndexed { index, id ->
+                        PaneCell(pane(id), "Row ${index / columns + 1}, column ${index % columns + 1}")
                     })
                 }
             }

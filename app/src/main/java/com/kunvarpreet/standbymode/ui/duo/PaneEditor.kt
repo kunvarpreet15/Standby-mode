@@ -33,7 +33,6 @@ import com.kunvarpreet.standbymode.core.battery.BatteryState
 import com.kunvarpreet.standbymode.core.configuration.ClockAppearanceConfig
 import com.kunvarpreet.standbymode.core.configuration.ClockSize
 import com.kunvarpreet.standbymode.core.configuration.DashboardLayout
-import com.kunvarpreet.standbymode.core.configuration.DisplayProfile
 import com.kunvarpreet.standbymode.core.configuration.ProfileState
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfileRepository
 import com.kunvarpreet.standbymode.core.configuration.DuoPanes
@@ -61,6 +60,7 @@ internal fun PaneEditor(
     label: String = DuoPanes.cell(pane).label,
     layoutState: ProfileState? = null,
     quadFits: Boolean = false,
+    sixFits: Boolean = false,
     onDismiss: () -> Unit
 ) {
     val id = pane.paneId
@@ -70,21 +70,29 @@ internal fun PaneEditor(
     if (choosing && layoutState != null && DashboardLayout.canSwitch(layoutState)) {
         var saving by remember { mutableStateOf(false) }
         var failed by remember { mutableStateOf(false) }
-        DashboardLayoutPicker(layoutState.profile, quadFits, saving, failed, { choosing = false }) { choice ->
-            if (!saving) {
-                saving = true
-                scope.launch {
-                    val applied = try {
-                        repository.applyLayout(layoutState, choice)
-                    } catch (_: java.io.IOException) {
-                        false
+        DashboardLayoutPicker(
+            profile = layoutState.profile,
+            quadFits = quadFits,
+            sixFits = sixFits,
+            saving = saving,
+            failed = failed,
+            onCancel = { choosing = false },
+            onApply = { choice ->
+                if (!saving) {
+                    saving = true
+                    scope.launch {
+                        val applied = try {
+                            repository.applyLayout(layoutState, choice)
+                        } catch (_: java.io.IOException) {
+                            false
+                        }
+                        saving = false
+                        failed = !applied
+                        if (applied) onDismiss()
                     }
-                    saving = false
-                    failed = !applied
-                    if (applied) onDismiss()
                 }
             }
-        }
+        )
         return
     }
     var styling by rememberSaveable(id, active?.instanceId) { mutableStateOf<String?>(null) }
@@ -161,12 +169,14 @@ internal fun PaneEditor(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (layoutState != null && DashboardLayout.canSwitch(layoutState)) {
-                    val quad = layoutState.profile.layoutMode == DisplayProfile.LAYOUT_QUAD
-                    val name = if (quad) "Quad" else "Duo"
+                    val layout = layoutState.profile.layoutMode
+                    val name = DashboardLayout.name(layout)
                     TextButton(onClick = { choosing = true }) { Text("Dashboard layout · $name") }
-                    if (quad && !quadFits) Text("Quad is saved. You’re editing Duo while the window is small.")
+                    if (DashboardLayout.columns(layout) > 0 && id in DuoPanes.ids) {
+                        Text("$name is saved. You’re editing Duo while the window is small.")
+                    }
                 } else if (!allowExtended) {
-                    Text("Switch to the newer layout in Settings to use Quad.")
+                    Text("Switch to the newer layout in Settings to use Quad or Six.")
                 }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

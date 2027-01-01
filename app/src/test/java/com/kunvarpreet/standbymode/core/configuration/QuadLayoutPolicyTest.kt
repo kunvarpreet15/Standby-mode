@@ -24,6 +24,35 @@ class QuadLayoutPolicyTest {
         assertEquals(DisplayProfile.LAYOUT_QUAD, grid.layoutMode)
         assertEquals(DuoPanes.ids, DashboardLayout.resolve(base.copy(layoutMode = DisplayProfile.LAYOUT_SIX), true)
             .cells.map { it.id })
+        val six = DashboardLayout.preview(base, DisplayProfile.LAYOUT_SIX)
+        assertEquals(DuoPanes.ids, DashboardLayout.resolve(six, false).cells.map { it.id })
+        assertEquals((0..5).map { "six_$it" }, DashboardLayout.resolve(six, true).cells.map { it.id })
+    }
+
+    @Test fun emptySixCellsAreNotSeededAgain() {
+        val six = DashboardLayout.preview(base, DisplayProfile.LAYOUT_SIX)
+            .updatePane("six_0") { it.withWidgets(emptyList()) }
+            .updatePane("six_1") { it.withWidgets(emptyList()) }
+        val duo = DashboardLayout.preview(six, DisplayProfile.LAYOUT_DUO)
+        val restored = DashboardLayout.preview(duo, DisplayProfile.LAYOUT_SIX)
+        assertEquals(six, restored)
+        val active = DashboardLayout.resolve(restored, true)
+        assertEquals(6, active.cells.size)
+        assertTrue(active.types.isEmpty())
+    }
+
+    @Test fun sixChecksAllThreeColumnsAtTheCurrentTextScale() {
+        fun fits(width: Float, height: Float, scale: Float = 1f) =
+            DashboardLayout.fits(width, height, scale, DisplayProfile.LAYOUT_SIX)
+        assertTrue(fits(512f, 328f))
+        assertFalse(fits(511f, 800f))
+        assertFalse(fits(512f, 327f))
+        assertTrue(fits(780f, 360f))
+        assertFalse(fits(360f, 780f))
+        assertFalse(fits(780f, 360f, 1.3f))
+        assertTrue(fits(1024f, 768f, 2f))
+        assertTrue(fits(832f, 304f))
+        assertFalse(fits(832f, 303f))
     }
 
     @Test fun onlyOneSelectedPhotoAnimatesInQuadAndBothCanAnimateInDuo() {

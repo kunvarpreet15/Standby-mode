@@ -66,6 +66,76 @@ class ProfileStorageTest {
         }
     }
 
+    @Test fun sixKeepsAllThreeLayoutsIndependentThroughRestartAndFallback() = runBlocking {
+        val six = DisplayProfile.LAYOUT_SIX
+        lateinit var savedQuad: DisplayProfile
+        lateinit var savedSix: DisplayProfile
+        open(migrate = false) { store, repo ->
+            store.edit {
+                it[KEY_ACTIVE_PROFILE_JSON] = raw
+                it[photos] = """["content://test/kept"]"""
+                it[night] = 1340
+                it[charging] = true
+                it[onboarded] = true
+            }
+            assertTrue(repo.applyLayout(repo.stateFlow.first(), DisplayProfile.LAYOUT_QUAD))
+            repo.addWidgetToPane("quad_0", WidgetInstanceConfig(widgetType = DuoWidgetType.WEATHER), select = true)
+            savedQuad = repo.profileFlow.first()
+            val beforePreview = store.data.first()
+            val draft = DashboardLayout.preview(savedQuad, six)
+            assertEquals(beforePreview, store.data.first())
+            assertEquals(6, draft.panes.keys.count { it.startsWith("six_") })
+            val quadState = repo.stateFlow.first()
+            assertTrue(repo.applyLayout(quadState, six))
+            val grid = repo.profileFlow.first()
+            for ((index, id) in DuoPanes.ids.withIndex()) {
+                val original = base.panes.getValue(id).activeWidget!!
+                val copy = grid.panes.getValue("six_$index").widgets.single()
+                assertEquals(original, copy.copy(instanceId = original.instanceId))
+                assertTrue(savedQuad.panes.values.none { pane -> pane.widgets.any { it.instanceId == copy.instanceId } })
+            }
+            for (i in 2..5) assertTrue(grid.panes.getValue("six_$i").widgets.isEmpty())
+            repo.removeWidgetFromPane("six_0", grid.panes.getValue("six_0").activeWidget!!.instanceId)
+            repo.addWidgetToPane("six_2", WidgetInstanceConfig(widgetType = DuoWidgetType.PHOTO_FRAME))
+            repo.addWidgetToPane("six_3", WidgetInstanceConfig(widgetType = DuoWidgetType.PHOTO_FRAME))
+            val clock = WidgetInstanceConfig(widgetType = DuoWidgetType.CLOCK)
+            repo.addWidgetToPane("six_4", clock)
+            repo.updateWidgetClockAppearance("six_4", clock.instanceId) { it.copy(showSeconds = true) }
+            repo.addWidgetToPane("six_5", WidgetInstanceConfig(widgetType = DuoWidgetType.SCHEDULE))
+            val media = WidgetInstanceConfig(widgetType = DuoWidgetType.MEDIA)
+            repo.addWidgetToPane("six_5", media, select = true)
+            repo.updatePanelStyle("six_5", media.instanceId, media.widgetType, DuoPanelStyle.ALBUM_ART)
+            assertFalse(repo.applyLayout(quadState, DisplayProfile.LAYOUT_DUO))
+            savedSix = repo.profileFlow.first()
+        }
+        open { store, repo ->
+            assertEquals(savedSix, repo.profileFlow.first())
+            val visible = DashboardLayout.resolve(savedSix, true)
+            assertTrue(visible.animatePhoto("six_2"))
+            assertFalse(visible.animatePhoto("six_3"))
+            assertTrue(visible.clock("six_4")?.selected?.clockAppearance?.showSeconds == true)
+            assertEquals(DuoPanelStyle.ALBUM_ART, visible.find("six_5")?.selected?.panelStyle)
+            assertEquals(DuoPanes.ids, DashboardLayout.resolve(savedSix, false).cells.map { it.id })
+            assertEquals(savedSix, repo.profileFlow.first())
+            assertTrue(repo.applyLayout(repo.stateFlow.first(), DisplayProfile.LAYOUT_DUO))
+            assertEquals(base.panes, repo.profileFlow.first().panes.filterKeys { it in DuoPanes.ids })
+            assertEquals(raw, store.data.first()[KEY_ACTIVE_PROFILE_JSON])
+        }
+        open { store, repo ->
+            assertEquals(DisplayProfile.LAYOUT_DUO, repo.profileFlow.first().layoutMode)
+            assertTrue(repo.applyLayout(repo.stateFlow.first(), DisplayProfile.LAYOUT_QUAD))
+            assertEquals(savedQuad.panes, repo.profileFlow.first().panes.filterKeys { it in savedQuad.panes })
+            assertTrue(repo.applyLayout(repo.stateFlow.first(), six))
+            assertEquals(savedSix, repo.profileFlow.first())
+            val data = store.data.first()
+            assertEquals(raw, data[KEY_ACTIVE_PROFILE_JSON])
+            assertEquals("""["content://test/kept"]""", data[photos])
+            assertEquals(1340, data[night])
+            assertEquals(true, data[charging])
+            assertEquals(true, data[onboarded])
+        }
+    }
+
     @Test fun quadApplyRestoresIndependentStacksAcrossSwitchesAndRestart() = runBlocking {
         val original = base.updatePane(left) { it.withSafeIndex(1) }.updatePane(right) { it.withSafeIndex(2) }
         val snapshot = DisplayProfileSerializer.serializeProfile(original)

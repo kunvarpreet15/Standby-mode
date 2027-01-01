@@ -160,10 +160,13 @@ class MainActivity : ComponentActivity() {
                     val insets = WindowInsets.safeDrawing
                     val width = constraints.maxWidth - insets.getLeft(density, direction) - insets.getRight(density, direction)
                     val height = constraints.maxHeight - insets.getTop(density) - insets.getBottom(density)
+                    val widthDp = width / density.density
+                    val heightDp = height / density.density
                     StandByAppShell(
                         repository = preferencesRepository,
                         incomingIntent = currentIntentState,
-                        quadFits = DashboardLayout.fits(width / density.density, height / density.density, density.fontScale)
+                        quadFits = DashboardLayout.fits(widthDp, heightDp, density.fontScale),
+                        sixFits = DashboardLayout.fits(widthDp, heightDp, density.fontScale, DisplayProfile.LAYOUT_SIX)
                     )
                 }
             }
@@ -203,7 +206,8 @@ fun StandByAppShell(
     modifier: Modifier = Modifier,
     repository: PreferencesRepository,
     incomingIntent: Intent? = null,
-    quadFits: Boolean = false
+    quadFits: Boolean = false,
+    sixFits: Boolean = false
 ) {
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -314,7 +318,10 @@ fun StandByAppShell(
     var showLayouts by rememberSaveable(storage.conflict) { mutableStateOf(false) }
     var postponed by rememberSaveable(storage.conflict) { mutableStateOf(false) }
     // Settings can reveal the system bars. Keep editing the dashboard the user came from.
-    val dashboardFits = if (currentScreen == AppScreen.SETTINGS) rememberSaveable { quadFits } else quadFits
+    val fits = if (profile.layoutMode == DisplayProfile.LAYOUT_SIX) sixFits else quadFits
+    val dashboardFits = if (currentScreen == AppScreen.SETTINGS) {
+        rememberSaveable(profile.layoutMode, storage.slot) { fits }
+    } else fits
     val panes = remember(profile, dashboardFits) { DashboardLayout.resolve(profile, dashboardFits) }
     val currentDisplaySpace = DisplaySpace.fromPageIndex(pagerState.currentPage)
     val visible = remember(currentScreen, isActivityForeground, currentDisplaySpace, panes) {
@@ -666,7 +673,8 @@ fun StandByAppShell(
                         allowExtended = storage.slot == ProfileSlot.EXTENDED || storage.alternative == null,
                         label = editing.label,
                         layoutState = storage,
-                        quadFits = quadFits
+                        quadFits = quadFits,
+                        sixFits = sixFits
                     ) { editingPaneId = null }
                 }
             } else if (editingPaneId != null) {
@@ -737,8 +745,8 @@ fun StandByAppShell(
                 duoClock = instance,
                 overnightControls = { OvernightControls(preferences, repository) },
                 clockTargetSelector = {
-                    if (panes.layout == DisplayProfile.LAYOUT_QUAD) {
-                        Text("Widget switches apply to Duo. Press and hold a Quad cell to change its stack.")
+                    if (panes.isGrid) {
+                        Text("Widget switches apply to Duo. Press and hold a grid cell to change its stack.")
                     }
                     if (storage.alternative != null || profile.isReadOnly) {
                         TextButton(onClick = { showLayouts = true }) {
@@ -1133,19 +1141,19 @@ internal fun FullscreenClockScreen(
             }
         }
 
-        // Keep Settings clear of the upper-right Quad cell and its photo controls.
-        val quadPage = visible.panesVisible && panes.layout == DisplayProfile.LAYOUT_QUAD
+        // Keep Settings clear of the upper-right grid cell and its photo controls.
+        val gridPage = visible.panesVisible && panes.isGrid
         SettingsButton(
             onClick = onOpenSettings,
             isNightMode = preferences.isNightModeEnabled,
             modifier = Modifier
-                .align(if (quadPage) Alignment.BottomEnd else Alignment.TopEnd)
-                .padding(end = 16.dp, top = if (quadPage) 0.dp else 8.dp)
+                .align(if (gridPage) Alignment.BottomEnd else Alignment.TopEnd)
+                .padding(end = 16.dp, top = if (gridPage) 0.dp else 8.dp)
         )
 
         // Bottom-Center: Subtle Page Dots Indicator (Stationary across all display spaces)
         PageDotsIndicator(
-            dashboardTitle = if (panes.layout == DisplayProfile.LAYOUT_QUAD) "Quad Layout" else DisplaySpace.DUO_LAYOUT.title,
+            dashboardTitle = "${panes.name} Layout",
             pageCount = DisplaySpace.entries.size,
             currentPage = pagerState.currentPage,
             accentColor = palette.accentColor,

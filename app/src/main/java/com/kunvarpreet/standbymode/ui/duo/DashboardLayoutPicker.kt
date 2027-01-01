@@ -27,6 +27,7 @@ import com.kunvarpreet.standbymode.core.configuration.DashboardLayout
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfile
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfile.Companion.LAYOUT_DUO
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfile.Companion.LAYOUT_QUAD
+import com.kunvarpreet.standbymode.core.configuration.DisplayProfile.Companion.LAYOUT_SIX
 
 @Composable
 internal fun DashboardLayoutPicker(
@@ -35,13 +36,14 @@ internal fun DashboardLayoutPicker(
     saving: Boolean,
     failed: Boolean,
     onCancel: () -> Unit,
-    onApply: (String) -> Unit
+    onApply: (String) -> Unit,
+    sixFits: Boolean = false
 ) {
     var choice by rememberSaveable(profile.id, profile.layoutMode) { mutableStateOf(profile.layoutMode) }
     val preview = remember(profile, choice) {
         DashboardLayout.resolve(DashboardLayout.preview(profile, choice), fits = true)
     }
-    val tooSmall = choice == LAYOUT_QUAD && !quadFits
+    val tooSmall = (choice == LAYOUT_QUAD && !quadFits) || (choice == LAYOUT_SIX && !sixFits)
     AlertDialog(
         onDismissRequest = { if (!saving) onCancel() },
         title = { Text("Dashboard layout") },
@@ -50,12 +52,13 @@ internal fun DashboardLayoutPicker(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(choice == LAYOUT_DUO, { choice = LAYOUT_DUO }, { Text("Duo") }, enabled = !saving)
                     FilterChip(choice == LAYOUT_QUAD, { choice = LAYOUT_QUAD }, { Text("Quad · 2 × 2") }, enabled = !saving)
+                    FilterChip(choice == LAYOUT_SIX, { choice = LAYOUT_SIX }, { Text("Six · 3 × 2") }, enabled = !saving)
                 }
-                preview.cells.chunked(2).forEach { row ->
+                preview.cells.chunked(if (preview.isGrid) preview.columns else 2).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (cell in row) {
                             Column(Modifier.weight(1f).background(MaterialTheme.colorScheme.surfaceVariant,
-                                RoundedCornerShape(12.dp)).padding(10.dp)) {
+                                RoundedCornerShape(12.dp)).padding(if (choice == LAYOUT_SIX) 6.dp else 10.dp)) {
                                 Text(cell.label, style = MaterialTheme.typography.labelSmall)
                                 Text(cell.selected?.widgetType?.displayName ?: "Empty",
                                     style = MaterialTheme.typography.titleSmall)
@@ -64,7 +67,7 @@ internal fun DashboardLayoutPicker(
                     }
                 }
                 Text("Each layout keeps its own widgets and styles. Press and hold a cell to edit it.")
-                if (tooSmall) Text("Quad needs more space at this text size. Duo is shown until the window fits.")
+                if (tooSmall) Text("${preview.name} needs more space at this text size. Try rotating the device or widening the window.")
                 if (failed) Text("Couldn’t save the layout. Review the preview and try again.",
                     color = MaterialTheme.colorScheme.error)
             }

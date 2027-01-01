@@ -39,7 +39,6 @@ import com.kunvarpreet.standbymode.core.calendar.CalendarAgendaUiState
 import com.kunvarpreet.standbymode.core.configuration.ClockAppearanceConfig
 import com.kunvarpreet.standbymode.core.configuration.ActivePanes
 import com.kunvarpreet.standbymode.core.configuration.DashboardLayout
-import com.kunvarpreet.standbymode.core.configuration.DisplayProfile
 import com.kunvarpreet.standbymode.core.widget.BatteryStyle
 import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
 import com.kunvarpreet.standbymode.core.configuration.PaneCell
@@ -77,13 +76,7 @@ import com.kunvarpreet.standbymode.ui.theme.StandByTextMuted
 import com.kunvarpreet.standbymode.ui.theme.StandByTextPrimary
 import com.kunvarpreet.standbymode.ui.weather.WeatherMiniWidget
 
-/**
- * Duo Layout Screen displaying two independently navigable vertical widget stacks:
- * - Left Pane Stack: Supports Clock, Calendar, Weather, Battery, and Media widgets (default: Clock).
- * - Right Pane Stack: Supports Media, Calendar, Weather, Battery, and Clock widgets (default: Media if enabled, else Battery).
- *
- * Automatically adapts between side-by-side landscape layout and stacked vertical portrait fallback.
- */
+/** Shared stack host for Duo and the two-row dashboard grids. */
 @Composable
 internal fun DuoLayoutScreen(
     modifier: Modifier = Modifier,
@@ -115,12 +108,12 @@ internal fun DuoLayoutScreen(
         selectedAccent = preferences.accentColor
     )
 
-    val quad = panes.layout == DisplayProfile.LAYOUT_QUAD
+    val columns = panes.columns
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .semantics {
-                contentDescription = if (quad) "Quad layout, two rows and two columns"
+                contentDescription = if (panes.isGrid) "${panes.name} layout, two rows and $columns columns"
                     else "Duo Layout with independent vertical widget stacks"
             }
     ) {
@@ -128,7 +121,7 @@ internal fun DuoLayoutScreen(
         val gap = DashboardLayout.GAP.dp
         val footer = DashboardLayout.FOOTER.dp
         val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val compact = quad && ((maxWidth - gap * 3) / 2 < 300.dp * scale ||
+        val compact = panes.isGrid && ((maxWidth - gap * (columns + 1)) / columns < 300.dp * scale ||
             (maxHeight - gap * 2 - footer) / 2 < 280.dp * scale)
         val dividerColor = if (preferences.isNightModeEnabled) {
             StandByNightSurface
@@ -144,7 +137,7 @@ internal fun DuoLayoutScreen(
                     onEdit = { onEditPane(cell.id) },
                     onWidgetSelected = { onPaneWidgetChanged(cell.id, it) },
                     paneLabel = if (isLandscape) cell.landscapeLabel else cell.portraitLabel,
-                    isPortrait = !quad && !isLandscape,
+                    isPortrait = !panes.isGrid && !isLandscape,
                     editAlignment = editAlignment,
                     accentColor = palette.accentColor,
                     isNightMode = preferences.isNightModeEnabled,
@@ -182,20 +175,20 @@ internal fun DuoLayoutScreen(
             }
         }
 
-        if (quad) {
+        if (panes.isGrid) {
             val surface = if (preferences.isNightModeEnabled) StandByNightSurface else StandBySurfaceCard
             Column(
                 Modifier.fillMaxSize().padding(start = gap, end = gap, top = gap, bottom = footer),
                 verticalArrangement = Arrangement.spacedBy(gap)
             ) {
-                panes.cells.chunked(2).forEachIndexed { row, cells ->
+                panes.cells.chunked(columns).forEachIndexed { row, cells ->
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                         cells.forEachIndexed { column, cell ->
                             PaneHost(cell, Modifier.weight(1f).fillMaxHeight()
                                 .clip(RoundedCornerShape(20.dp)).background(surface)
                                 .semantics {
                                     isTraversalGroup = true
-                                    traversalIndex = (row * 2 + column).toFloat()
+                                    traversalIndex = (row * columns + column).toFloat()
                                 }, Alignment.BottomEnd)
                         }
                     }

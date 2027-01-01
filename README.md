@@ -18,9 +18,9 @@ Open **StandBy Mode** and follow the setup screens. You can skip all optional pe
 | **Fullscreen Clock** | Tap the gear in the top-right corner to choose Bold Digital, Analog, or Retro Flip. Pick an accent color and switch between 12-hour and 24-hour time. |
 | **Photo Frame** | Select photos with Android’s photo picker for a full-screen slideshow. You can also add Photo Frame to a Duo pane. |
 
-**Try Quad (2 × 2)** by pressing and holding a pane on the first page. Choose **Dashboard layout → Quad → Apply**. The preview copies the two selected built-in widgets into the top row. Tap an empty cell to add a widget. Swipe vertically within each cell to change its stack. The gear moves to the lower right in Quad.
+**Try Quad (2 × 2) or Six (3 × 2)** by pressing and holding a pane on the first page. Choose **Dashboard layout**, select **Quad** or **Six**, then tap **Apply**. On first use, each grid copies Duo’s two selected built-in widgets into the first two cells and leaves the rest empty. Canceling the preview leaves your layout unchanged. Tap an empty cell to add a widget. Swipe vertically within a cell to change its stack. The gear moves to the lower right in both grids.
 
-Duo and Quad keep independent stacks, selections and styles. Choose **Dashboard layout → Duo → Apply** to return. Settings switches for adding or removing widgets still target Duo. Use each Quad cell’s editor to change its contents. Small cells show compact versions of some widgets, and only the first visible photo cell advances automatically. If the window or text size leaves too little room, the app displays Duo temporarily and restores Quad when it fits again.
+Duo, Quad and Six keep independent stacks, selections and styles. Choose **Dashboard layout → Duo → Apply** to return. Settings switches for adding or removing widgets still target Duo. Use each grid cell’s editor to change its contents. Small cells show compact versions of some widgets, and only the first visible photo cell advances automatically. If the window or text size leaves too little room, the app displays Duo temporarily and restores your chosen grid when it fits again.
 
 **Customize a Duo clock** by pressing and holding its pane, selecting a clock and tapping **Clock style**. Bold Digital offers Minimal, Large and Modern. Analog offers Classic, Bauhaus and Chronograph. Tap **Apply** to save a design or **Original** and then **Apply** to restore the standard face. Each clock remembers its digital and analog choices separately. Retro Flip, the fullscreen clock and the screen saver keep their existing designs.
 
@@ -33,7 +33,7 @@ Duo and Quad keep independent stacks, selections and styles. Choose **Dashboard 
 - **Schedule** is optional. Press and hold a Duo pane, choose **Add widget → Schedule**, then open **Schedule style** to choose Large Event, Compact Agenda or Timeline. It shares calendar access with Calendar and works even when Calendar is hidden. Older app versions show the layout saved before the first newer widget was added.
 - **System Dashboard** is experimental. Press and hold a Duo pane, then choose **Add widget → Show experimental widgets → System Dashboard**. Use **System Dashboard style** to preview Minimal, Rings or Grid. Small panes fall back to Minimal without changing the saved style. RAM and internal storage show the percentage used, and battery shows the charge remaining. Both panes share updates while visible.
 
-**Saved layouts after an upgrade** — Your current Duo layout stays in its original format. When you first use Quad, Schedule or System Dashboard, the app keeps a separate copy for older versions. If an older version changes that copy, choose which layout to use or select **Decide later** to pause layout editing. Both copies remain available under **Settings → Switch saved layout**. Other app preferences stay shared.
+**Saved layouts after an upgrade** — Your current Duo layout stays in its original format. When you first use Quad, Six, Schedule or System Dashboard, the app keeps a separate copy for older versions. If an older version changes that copy, choose which layout to use or select **Decide later** to pause layout editing. Both copies remain available under **Settings → Switch saved layout**. Other app preferences stay shared.
 
 For a nightstand, try **Night Mode** for a red display against black. **Scheduled dimming** lowers brightness during the hours you choose. Tap the dimmed display to brighten it for 15 seconds.
 
@@ -92,7 +92,7 @@ The [build configuration](app/build.gradle.kts) excludes x86, x86_64, and univer
 
 ### Code guide
 
-- [ActivePanes.kt](app/src/main/java/com/kunvarpreet/standbymode/core/configuration/ActivePanes.kt) resolves the visible stacks in display order. The app supports Duo and Quad. Six-cell resolution is limited to tests. Widget switches in Settings affect only Duo.
+- [ActivePanes.kt](app/src/main/java/com/kunvarpreet/standbymode/core/configuration/ActivePanes.kt) resolves the visible stacks in display order. The app supports Duo, Quad and Six. Widget switches in Settings affect only Duo.
 - [MainActivity.kt](app/src/main/java/com/kunvarpreet/standbymode/MainActivity.kt) connects onboarding, settings, and the three swipeable views.
 - [UI](app/src/main/java/com/kunvarpreet/standbymode/ui) contains the Compose clock faces, widget panes, photo frame, and screen saver display.
 - [Core](app/src/main/java/com/kunvarpreet/standbymode/core) handles timekeeping, display profiles, DataStore preferences, and Android services.

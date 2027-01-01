@@ -59,7 +59,7 @@ class DisplayProfileRepository(
     /** Reject stale previews rather than replacing edits made while the selector was open. */
     internal suspend fun applyLayout(expected: ProfileState, layout: String): Boolean {
         if (!DashboardLayout.canSwitch(expected) || layout == expected.profile.layoutMode ||
-            layout !in listOf(DisplayProfile.LAYOUT_DUO, DisplayProfile.LAYOUT_QUAD)
+            layout !in DashboardLayout.modes
         ) return false
         var applied = false
         dataStore.edit { preferences ->
