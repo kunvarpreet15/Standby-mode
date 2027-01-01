@@ -22,6 +22,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -79,6 +84,7 @@ import com.kunvarpreet.standbymode.core.calendar.CalendarAgendaUiState
 import com.kunvarpreet.standbymode.core.calendar.CalendarRepository
 import com.kunvarpreet.standbymode.core.charging.ChargingNotificationManager
 import com.kunvarpreet.standbymode.core.configuration.ActivePanes
+import com.kunvarpreet.standbymode.core.configuration.DashboardLayout
 import com.kunvarpreet.standbymode.core.configuration.ClockAppearanceConfig
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfile
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfileRepository
@@ -148,10 +154,18 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             StandByModeTheme {
-                StandByAppShell(
-                    repository = preferencesRepository,
-                    incomingIntent = currentIntentState
-                )
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val density = LocalDensity.current
+                    val direction = LocalLayoutDirection.current
+                    val insets = WindowInsets.safeDrawing
+                    val width = constraints.maxWidth - insets.getLeft(density, direction) - insets.getRight(density, direction)
+                    val height = constraints.maxHeight - insets.getTop(density) - insets.getBottom(density)
+                    StandByAppShell(
+                        repository = preferencesRepository,
+                        incomingIntent = currentIntentState,
+                        quadFits = DashboardLayout.fits(width / density.density, height / density.density, density.fontScale)
+                    )
+                }
             }
         }
     }
@@ -188,7 +202,8 @@ class MainActivity : ComponentActivity() {
 fun StandByAppShell(
     modifier: Modifier = Modifier,
     repository: PreferencesRepository,
-    incomingIntent: Intent? = null
+    incomingIntent: Intent? = null,
+    quadFits: Boolean = false
 ) {
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -298,7 +313,9 @@ fun StandByAppShell(
     val profile = storage.profile
     var showLayouts by rememberSaveable(storage.conflict) { mutableStateOf(false) }
     var postponed by rememberSaveable(storage.conflict) { mutableStateOf(false) }
-    val panes = remember(profile) { ActivePanes.resolve(profile) }
+    // Settings can reveal the system bars. Keep editing the dashboard the user came from.
+    val dashboardFits = if (currentScreen == AppScreen.SETTINGS) rememberSaveable { quadFits } else quadFits
+    val panes = remember(profile, dashboardFits) { DashboardLayout.resolve(profile, dashboardFits) }
     val currentDisplaySpace = DisplaySpace.fromPageIndex(pagerState.currentPage)
     val visible = remember(currentScreen, isActivityForeground, currentDisplaySpace, panes) {
         DuoWidgetPolicy.VisibleWidgets(currentScreen, isActivityForeground, currentDisplaySpace, panes.types)
@@ -647,7 +664,9 @@ fun StandByAppShell(
                     PaneEditor(
                         editing.pane, profileRepository, coroutineScope,
                         allowExtended = storage.slot == ProfileSlot.EXTENDED || storage.alternative == null,
-                        label = editing.label
+                        label = editing.label,
+                        layoutState = storage,
+                        quadFits = quadFits
                     ) { editingPaneId = null }
                 }
             } else if (editingPaneId != null) {
@@ -718,6 +737,9 @@ fun StandByAppShell(
                 duoClock = instance,
                 overnightControls = { OvernightControls(preferences, repository) },
                 clockTargetSelector = {
+                    if (panes.layout == DisplayProfile.LAYOUT_QUAD) {
+                        Text("Widget switches apply to Duo. Press and hold a Quad cell to change its stack.")
+                    }
                     if (storage.alternative != null || profile.isReadOnly) {
                         TextButton(onClick = { showLayouts = true }) {
                             Text(if (profile.isReadOnly) "Review saved layout" else "Switch saved layout")
@@ -1111,17 +1133,19 @@ internal fun FullscreenClockScreen(
             }
         }
 
-        // Top-Right: Discoverable Settings Button (Stationary across all display spaces)
+        // Keep Settings clear of the upper-right Quad cell and its photo controls.
+        val quadPage = visible.panesVisible && panes.layout == DisplayProfile.LAYOUT_QUAD
         SettingsButton(
             onClick = onOpenSettings,
             isNightMode = preferences.isNightModeEnabled,
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(end = 16.dp, top = 8.dp)
+                .align(if (quadPage) Alignment.BottomEnd else Alignment.TopEnd)
+                .padding(end = 16.dp, top = if (quadPage) 0.dp else 8.dp)
         )
 
         // Bottom-Center: Subtle Page Dots Indicator (Stationary across all display spaces)
         PageDotsIndicator(
+            dashboardTitle = if (panes.layout == DisplayProfile.LAYOUT_QUAD) "Quad Layout" else DisplaySpace.DUO_LAYOUT.title,
             pageCount = DisplaySpace.entries.size,
             currentPage = pagerState.currentPage,
             accentColor = palette.accentColor,

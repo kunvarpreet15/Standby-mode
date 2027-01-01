@@ -24,6 +24,10 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +38,10 @@ import com.kunvarpreet.standbymode.core.battery.BatteryState
 import com.kunvarpreet.standbymode.core.calendar.CalendarAgendaUiState
 import com.kunvarpreet.standbymode.core.configuration.ClockAppearanceConfig
 import com.kunvarpreet.standbymode.core.configuration.ActivePanes
+import com.kunvarpreet.standbymode.core.configuration.DashboardLayout
+import com.kunvarpreet.standbymode.core.configuration.DisplayProfile
+import com.kunvarpreet.standbymode.core.widget.BatteryStyle
+import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
 import com.kunvarpreet.standbymode.core.configuration.PaneCell
 import com.kunvarpreet.standbymode.core.widget.DuoWidgetPolicy
 import com.kunvarpreet.standbymode.core.configuration.WidgetInstanceConfig
@@ -107,14 +115,21 @@ internal fun DuoLayoutScreen(
         selectedAccent = preferences.accentColor
     )
 
+    val quad = panes.layout == DisplayProfile.LAYOUT_QUAD
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .semantics {
-                contentDescription = "Duo Layout with independent vertical widget stacks"
+                contentDescription = if (quad) "Quad layout, two rows and two columns"
+                    else "Duo Layout with independent vertical widget stacks"
             }
     ) {
         val isLandscape = maxWidth > maxHeight
+        val gap = DashboardLayout.GAP.dp
+        val footer = DashboardLayout.FOOTER.dp
+        val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val compact = quad && ((maxWidth - gap * 3) / 2 < 300.dp * scale ||
+            (maxHeight - gap * 2 - footer) / 2 < 280.dp * scale)
         val dividerColor = if (preferences.isNightModeEnabled) {
             StandByNightSurface
         } else {
@@ -129,7 +144,7 @@ internal fun DuoLayoutScreen(
                     onEdit = { onEditPane(cell.id) },
                     onWidgetSelected = { onPaneWidgetChanged(cell.id, it) },
                     paneLabel = if (isLandscape) cell.landscapeLabel else cell.portraitLabel,
-                    isPortrait = !isLandscape,
+                    isPortrait = !quad && !isLandscape,
                     editAlignment = editAlignment,
                     accentColor = palette.accentColor,
                     isNightMode = preferences.isNightModeEnabled,
@@ -145,7 +160,9 @@ internal fun DuoLayoutScreen(
                             mediaWidgetUiState = mediaWidgetUiState,
                             calendarUiState = calendarUiState,
                             weatherUiState = weatherUiState,
-                            isWidgetActive = visible.panesVisible && cell.selected?.instanceId == widget.instanceId,
+                            compact = compact,
+                            isWidgetActive = visible.panesVisible && cell.selected?.instanceId == widget.instanceId &&
+                                (widget.widgetType != DuoWidgetType.PHOTO_FRAME || panes.animatePhoto(cell.id)),
                             onMediaPlayPause = onMediaPlayPause,
                             onMediaPrevious = onMediaPrevious,
                             onMediaNext = onMediaNext,
@@ -163,6 +180,28 @@ internal fun DuoLayoutScreen(
                     }
                 }
             }
+        }
+
+        if (quad) {
+            val surface = if (preferences.isNightModeEnabled) StandByNightSurface else StandBySurfaceCard
+            Column(
+                Modifier.fillMaxSize().padding(start = gap, end = gap, top = gap, bottom = footer),
+                verticalArrangement = Arrangement.spacedBy(gap)
+            ) {
+                panes.cells.chunked(2).forEachIndexed { row, cells ->
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        cells.forEachIndexed { column, cell ->
+                            PaneHost(cell, Modifier.weight(1f).fillMaxHeight()
+                                .clip(RoundedCornerShape(20.dp)).background(surface)
+                                .semantics {
+                                    isTraversalGroup = true
+                                    traversalIndex = (row * 2 + column).toFloat()
+                                }, Alignment.BottomEnd)
+                        }
+                    }
+                }
+            }
+            return@BoxWithConstraints
         }
 
         // Duo geometry stays local to this adapter. Every cell uses the same stack host.
@@ -215,17 +254,35 @@ fun DuoWidgetRenderer(
     onOpenWeatherPermissionSettings: () -> Unit = {},
     onWeatherRetry: () -> Unit = {},
     isWidgetActive: Boolean = false,
+    compact: Boolean = false,
     onLaunchPhotoPicker: () -> Unit = {},
     onOpenFullscreenPhotoFrame: (() -> Unit)? = null,
     onOpenSettings: () -> Unit
 ) {
+    if (compact) {
+        when (widget.widgetType) {
+            DuoWidgetType.MEDIA -> return CompactMedia(mediaWidgetUiState, palette,
+                onMediaPlayPause, onMediaPrevious, onMediaNext,
+                onOpenMediaPermissionSettings)
+            DuoWidgetType.WEATHER -> return CompactWeather(weatherUiState, palette,
+                onOpenWeatherPermissionSettings, onWeatherRetry)
+            DuoWidgetType.CALENDAR, DuoWidgetType.SCHEDULE -> return CompactAgenda(
+                calendarUiState, preferences, palette, widget, onOpenCalendarPermissionSettings, onCalendarRetry)
+            DuoWidgetType.PHOTO_FRAME -> if (preferences.photoFrameUris.isEmpty()) {
+                return CompactAction("Photo Frame", "Choose photos", palette, onLaunchPhotoPicker)
+            }
+            else -> Unit
+        }
+    }
     when (WidgetCatalog.definition(widget.widgetType)) {
         null -> Text("Widget unavailable", color = palette.accentColor, modifier = modifier)
         WidgetCatalog.CLOCK -> {
             val appearance = widget.clockAppearance ?: ClockAppearanceConfig()
             DuoClockPane(
                 style = widget.duoClockStyle,
-                preferences = appearance.applyTo(preferences),
+                preferences = appearance.applyTo(preferences).let {
+                    if (compact) it.copy(showDate = false, showBatteryStatus = false) else it
+                },
                 appearance = appearance,
                 formattedTime = TimeFormatter.format(formattedTime.timestamp,
                     is24Hour = appearance.use24HourFormat, showSeconds = appearance.showSeconds),
@@ -236,7 +293,9 @@ fun DuoWidgetRenderer(
         }
         WidgetCatalog.BATTERY -> {
             BatteryWidgetView(
-                style = WidgetCatalog.batteryStyle(widget),
+                style = WidgetCatalog.batteryStyle(widget).let {
+                    if (compact && it == BatteryStyle.ORIGINAL) BatteryStyle.MINIMAL else it
+                },
                 batteryState = batteryState,
                 accentColor = palette.accentColor,
                 isNightMode = preferences.isNightModeEnabled,

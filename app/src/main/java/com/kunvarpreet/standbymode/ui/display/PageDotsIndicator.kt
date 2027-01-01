@@ -39,8 +39,11 @@ fun PageDotsIndicator(
     currentPage: Int,
     accentColor: Color,
     isNightMode: Boolean,
+    dashboardTitle: String = DisplaySpace.DUO_LAYOUT.title,
     onPageSelected: ((Int) -> Unit)? = null
 ) {
+    fun title(index: Int) = if (index == DisplaySpace.DUO_LAYOUT.pageIndex) dashboardTitle
+        else DisplaySpace.fromPageIndex(index).title
     val activeColor = if (isNightMode) StandByNightText else accentColor
     val inactiveColor = if (isNightMode) {
         StandByNightTextMuted.copy(alpha = 0.35f)
@@ -51,7 +54,7 @@ fun PageDotsIndicator(
     Row(
         modifier = modifier
             .semantics {
-                contentDescription = "Display space ${currentPage + 1} of $pageCount: ${DisplaySpace.fromPageIndex(currentPage).title}"
+                contentDescription = "Display space ${currentPage + 1} of $pageCount: ${title(currentPage)}"
             }
             .padding(vertical = 8.dp, horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -66,7 +69,6 @@ fun PageDotsIndicator(
             )
 
             val interactionSource = remember { MutableInteractionSource() }
-            val space = DisplaySpace.fromPageIndex(index)
 
             Box(
                 modifier = Modifier
@@ -85,7 +87,7 @@ fun PageDotsIndicator(
                     )
                     .semantics {
                         role = Role.Tab
-                        contentDescription = "${space.title}, page ${index + 1} of $pageCount"
+                        contentDescription = "${title(index)}, page ${index + 1} of $pageCount"
                     },
                 contentAlignment = Alignment.Center
             ) {

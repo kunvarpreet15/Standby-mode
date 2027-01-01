@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -31,6 +32,9 @@ import androidx.compose.ui.window.DialogProperties
 import com.kunvarpreet.standbymode.core.battery.BatteryState
 import com.kunvarpreet.standbymode.core.configuration.ClockAppearanceConfig
 import com.kunvarpreet.standbymode.core.configuration.ClockSize
+import com.kunvarpreet.standbymode.core.configuration.DashboardLayout
+import com.kunvarpreet.standbymode.core.configuration.DisplayProfile
+import com.kunvarpreet.standbymode.core.configuration.ProfileState
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfileRepository
 import com.kunvarpreet.standbymode.core.configuration.DuoPanes
 import com.kunvarpreet.standbymode.core.configuration.PaneConfig
@@ -55,11 +59,34 @@ internal fun PaneEditor(
     scope: CoroutineScope,
     allowExtended: Boolean = true,
     label: String = DuoPanes.cell(pane).label,
+    layoutState: ProfileState? = null,
+    quadFits: Boolean = false,
     onDismiss: () -> Unit
 ) {
     val id = pane.paneId
     val active = pane.activeWidget
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    var choosing by rememberSaveable(id) { mutableStateOf(false) }
+    if (choosing && layoutState != null && DashboardLayout.canSwitch(layoutState)) {
+        var saving by remember { mutableStateOf(false) }
+        var failed by remember { mutableStateOf(false) }
+        DashboardLayoutPicker(layoutState.profile, quadFits, saving, failed, { choosing = false }) { choice ->
+            if (!saving) {
+                saving = true
+                scope.launch {
+                    val applied = try {
+                        repository.applyLayout(layoutState, choice)
+                    } catch (_: java.io.IOException) {
+                        false
+                    }
+                    saving = false
+                    failed = !applied
+                    if (applied) onDismiss()
+                }
+            }
+        }
+        return
+    }
     var styling by rememberSaveable(id, active?.instanceId) { mutableStateOf<String?>(null) }
     if (styling != null && active != null && styling == active.instanceId &&
         active.widgetType == DuoWidgetType.BATTERY_STATUS && WidgetCatalog.BATTERY_STYLES_ENABLED
@@ -133,6 +160,14 @@ internal fun PaneEditor(
         title = { Text("Edit ${label.replaceFirstChar { it.lowercase() }}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (layoutState != null && DashboardLayout.canSwitch(layoutState)) {
+                    val quad = layoutState.profile.layoutMode == DisplayProfile.LAYOUT_QUAD
+                    val name = if (quad) "Quad" else "Duo"
+                    TextButton(onClick = { choosing = true }) { Text("Dashboard layout · $name") }
+                    if (quad && !quadFits) Text("Quad is saved. You’re editing Duo while the window is small.")
+                } else if (!allowExtended) {
+                    Text("Switch to the newer layout in Settings to use Quad.")
+                }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)

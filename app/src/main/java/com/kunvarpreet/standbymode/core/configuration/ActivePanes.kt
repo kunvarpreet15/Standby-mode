@@ -33,12 +33,14 @@ internal class ActivePanes private constructor(val layout: String, val cells: Li
         appearance?.showSeconds == true && appearance.clockFaceType != ClockFaceType.RETRO_FLIP
     }
 
+    private val firstPhoto = cells.firstOrNull { it.selected?.widgetType == DuoWidgetType.PHOTO_FRAME }?.id
+    fun animatePhoto(id: String) = layout == DisplayProfile.LAYOUT_DUO || id == firstPhoto
+
     fun find(id: String?) = cells.firstOrNull { it.id == id }
     fun clock(id: String) = clocks.firstOrNull { it.id == id }
 
     companion object {
-        // Grid resolution is exercised by tests only. Production continues to render Duo,
-        // including when restoring a profile with a newer layout mode.
+        // DashboardLayout gates production grids by mode and measured space. Six remains test-only.
         fun resolve(profile: DisplayProfile, gridsEnabled: Boolean = false): ActivePanes {
             fun pane(id: String) = profile.getPane(id) ?: PaneConfig(id)
             if (gridsEnabled) {

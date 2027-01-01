@@ -56,6 +56,20 @@ class DisplayProfileRepository(
 
     val profileFlow: Flow<DisplayProfile> = stateFlow.map { it.profile }
 
+    /** Reject stale previews rather than replacing edits made while the selector was open. */
+    internal suspend fun applyLayout(expected: ProfileState, layout: String): Boolean {
+        if (!DashboardLayout.canSwitch(expected) || layout == expected.profile.layoutMode ||
+            layout !in listOf(DisplayProfile.LAYOUT_DUO, DisplayProfile.LAYOUT_QUAD)
+        ) return false
+        var applied = false
+        dataStore.edit { preferences ->
+            if (ProfileStorage.read(preferences) == expected) {
+                applied = ProfileStorage.mutate(preferences) { DashboardLayout.preview(it, layout) }
+            }
+        }
+        return applied
+    }
+
     internal suspend fun selectProfile(expected: ProfileState, slot: ProfileSlot): Boolean {
         var accepted = false
         dataStore.edit { accepted = ProfileStorage.select(it, expected, slot) }

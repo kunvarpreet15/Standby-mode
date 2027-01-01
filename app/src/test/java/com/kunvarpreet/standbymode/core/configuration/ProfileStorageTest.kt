@@ -66,6 +66,64 @@ class ProfileStorageTest {
         }
     }
 
+    @Test fun quadApplyRestoresIndependentStacksAcrossSwitchesAndRestart() = runBlocking {
+        val original = base.updatePane(left) { it.withSafeIndex(1) }.updatePane(right) { it.withSafeIndex(2) }
+        val snapshot = DisplayProfileSerializer.serializeProfile(original)
+        lateinit var savedQuad: DisplayProfile
+        open(migrate = false) { store, repo ->
+            store.edit {
+                it[KEY_ACTIVE_PROFILE_JSON] = snapshot
+                it[photos] = """["content://test/quad"]"""
+                it[night] = 1305
+                it[charging] = true
+            }
+            val before = repo.stateFlow.first()
+            val preview = DashboardLayout.preview(before.profile, DisplayProfile.LAYOUT_QUAD)
+            assertTrue(preview.panes.getValue("quad_3").widgets.isEmpty())
+            assertNull(store.data.first()[v3])
+            assertTrue(repo.applyLayout(before, DisplayProfile.LAYOUT_QUAD))
+            val seeded = repo.profileFlow.first()
+            for ((index, id) in DuoPanes.ids.withIndex()) {
+                val source = original.panes.getValue(id).activeWidget!!
+                val copy = seeded.panes.getValue("quad_$index").widgets.single()
+                assertFalse(source.instanceId == copy.instanceId)
+                assertEquals(source, copy.copy(instanceId = source.instanceId))
+            }
+            val initial = repo.stateFlow.first()
+            val clock = seeded.panes.getValue("quad_0").activeWidget!!
+            repo.updateWidgetClockAppearance("quad_0", clock.instanceId) { it.copy(showSeconds = !it.showSeconds) }
+            repo.removeWidgetFromPane("quad_1", seeded.panes.getValue("quad_1").activeWidget!!.instanceId)
+            repo.addWidgetToPane("quad_2", WidgetInstanceConfig(widgetType = DuoWidgetType.MEDIA))
+            repo.addWidgetToPane("quad_2", WidgetInstanceConfig(widgetType = DuoWidgetType.SCHEDULE), select = true)
+            repo.addWidgetToPane("quad_3", WidgetInstanceConfig(widgetType = DuoWidgetType.WEATHER))
+            savedQuad = repo.profileFlow.first()
+            assertFalse(repo.applyLayout(initial, DisplayProfile.LAYOUT_DUO))
+            assertEquals(savedQuad, repo.profileFlow.first())
+            assertEquals(DuoPanes.ids, DashboardLayout.resolve(savedQuad, false).cells.map { it.id })
+            assertEquals(savedQuad, repo.profileFlow.first())
+        }
+        open { store, repo ->
+            assertEquals(savedQuad, repo.profileFlow.first())
+            assertTrue(repo.applyLayout(repo.stateFlow.first(), DisplayProfile.LAYOUT_DUO))
+            val restored = repo.profileFlow.first()
+            assertEquals(original, restored.copy(panes = restored.panes.filterKeys { it in DuoPanes.ids }))
+            assertEquals(snapshot, store.data.first()[KEY_ACTIVE_PROFILE_JSON])
+        }
+        open { store, repo ->
+            assertEquals(DisplayProfile.LAYOUT_DUO, repo.profileFlow.first().layoutMode)
+            assertTrue(repo.applyLayout(repo.stateFlow.first(), DisplayProfile.LAYOUT_QUAD))
+            assertEquals(savedQuad, repo.profileFlow.first())
+            assertEquals(snapshot, store.data.first()[KEY_ACTIVE_PROFILE_JSON])
+            assertEquals(1305, store.data.first()[night])
+            assertEquals(true, store.data.first()[charging])
+            assertEquals("""["content://test/quad"]""", store.data.first()[photos])
+            assertTrue(repo.selectProfile(repo.stateFlow.first(), ProfileSlot.COMPATIBLE))
+            val compatible = repo.stateFlow.first()
+            assertFalse(repo.applyLayout(compatible, DisplayProfile.LAYOUT_QUAD))
+            assertEquals(savedQuad, repo.stateFlow.first().alternative)
+        }
+    }
+
     @Test fun editsAndLegacySwitchesLeaveDormantPanesAndUnrelatedSettingsIntact() = runBlocking {
         val extra = (0..5).associate { index ->
             val id = "six_$index"

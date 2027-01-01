@@ -9,7 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.kunvarpreet.standbymode.core.configuration.ActivePanes
+import com.kunvarpreet.standbymode.core.configuration.DashboardLayout
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfile
 import com.kunvarpreet.standbymode.core.configuration.ProfileSlot
 import com.kunvarpreet.standbymode.core.configuration.ProfileState
@@ -58,7 +58,7 @@ private fun LayoutOption(label: String, profile: DisplayProfile, onClick: () -> 
     TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth()) {
             Text(label)
-            val cells = ActivePanes.resolve(profile).cells
+            val cells = DashboardLayout.resolve(profile, fits = true).cells
             Text(profile.name + " · " + cells.sumOf { it.pane.widgets.size } + " widgets")
             cells.forEach { cell ->
                 Text(cell.label + " · " + (cell.selected?.widgetType?.displayName ?: "Empty"))
