@@ -2,7 +2,6 @@ package com.kunvarpreet.standbymode.ui.settings
 
 import android.Manifest
 import android.app.NotificationManager
-import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -40,6 +39,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,12 +94,14 @@ fun SettingsScreen(
     onKeepScreenAwakeChanged: (Boolean) -> Unit = {},
     onShowBatteryStatusChanged: (Boolean) -> Unit = {},
     onShowMediaPlayerChanged: (Boolean) -> Unit = {},
+    onFullscreenMediaChanged: (Boolean) -> Unit = {},
     onShowCalendarAgendaChanged: (Boolean) -> Unit = {},
     onShowWeatherWidgetChanged: (Boolean) -> Unit = {},
     onTogglePhotoFrame: (Boolean) -> Unit = {},
     onLaunchPhotoPicker: () -> Unit = {},
     onRemoveAllPhotos: () -> Unit = {},
     onOpenFullscreenPhotoFrame: (() -> Unit)? = null,
+    onOpenWidgetPermissions: () -> Unit = {},
     onOpenDreamSettings: () -> Unit = {},
     onRevisitOnboarding: () -> Unit = {},
     onDismiss: () -> Unit
@@ -125,7 +127,6 @@ fun SettingsScreen(
         if (isGranted) {
             onShowCalendarAgendaChanged(true)
         } else {
-            onShowCalendarAgendaChanged(false)
             showCalendarPermissionDeniedFeedback = true
         }
     }
@@ -153,7 +154,6 @@ fun SettingsScreen(
         if (isGranted) {
             onShowWeatherWidgetChanged(true)
         } else {
-            onShowWeatherWidgetChanged(false)
             showWeatherPermissionDeniedFeedback = true
         }
     }
@@ -226,8 +226,18 @@ fun SettingsScreen(
     }
 
     var showMediaPermissionExplanationDialog by remember { mutableStateOf(false) }
-    var waitingForMediaPermissionReturn by remember { mutableStateOf(false) }
+    var requestingFullscreenMedia by rememberSaveable { mutableStateOf(false) }
     var showMediaPermissionDeniedFeedback by remember { mutableStateOf(false) }
+    // A refused request or unrelated resume must never masquerade as a user switching off.
+    val mediaAccessLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        if (MediaSessionPolicy.isNotificationListenerGranted(context)) {
+            if (requestingFullscreenMedia) onFullscreenMediaChanged(true) else onShowMediaPlayerChanged(true)
+        } else {
+            showMediaPermissionDeniedFeedback = true
+        }
+    }
 
     var showDeviceAdminSetupDialog by remember { mutableStateOf(false) }
 
@@ -258,19 +268,6 @@ fun SettingsScreen(
                 if (preferences.lockDeviceOnNotificationActivation && !StandByDeviceAdminManager.isDeviceAdminActive(context)) {
                     onLockDeviceOnNotificationActivationChanged(false)
                 }
-                if (waitingForMediaPermissionReturn) {
-                    waitingForMediaPermissionReturn = false
-                    if (MediaSessionPolicy.isNotificationListenerGranted(context)) {
-                        onShowMediaPlayerChanged(true)
-                    } else {
-                        onShowMediaPlayerChanged(false)
-                        showMediaPermissionDeniedFeedback = true
-                    }
-                } else if (preferences.showMediaPlayer) {
-                    if (!MediaSessionPolicy.isNotificationListenerGranted(context)) {
-                        onShowMediaPlayerChanged(false)
-                    }
-                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -279,16 +276,13 @@ fun SettingsScreen(
         }
     }
 
-    val onToggleMediaPlayer: (Boolean) -> Unit = { shouldEnable ->
-        if (shouldEnable) {
-            if (MediaSessionPolicy.isNotificationListenerGranted(context)) {
-                onShowMediaPlayerChanged(true)
-            } else {
-                showMediaPermissionExplanationDialog = true
-            }
-        } else {
-            onShowMediaPlayerChanged(false)
+    fun toggleMedia(enabled: Boolean, fullscreen: Boolean) {
+        if (enabled && !MediaSessionPolicy.isNotificationListenerGranted(context)) {
+            requestingFullscreenMedia = fullscreen
+            showMediaPermissionExplanationDialog = true
+            return
         }
+        if (fullscreen) onFullscreenMediaChanged(enabled) else onShowMediaPlayerChanged(enabled)
     }
 
     if (showPermissionExplanationDialog) {
@@ -347,7 +341,6 @@ fun SettingsScreen(
                 TextButton(
                     onClick = {
                         showMediaPermissionExplanationDialog = false
-                        waitingForMediaPermissionReturn = true
                         val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
                             putExtra(
                                 ":settings:fragment_args_key",
@@ -355,11 +348,13 @@ fun SettingsScreen(
                             )
                         }
                         try {
-                            context.startActivity(intent)
-                        } catch (e: ActivityNotFoundException) {
+                            mediaAccessLauncher.launch(intent)
+                        } catch (_: RuntimeException) {
                             try {
-                                context.startActivity(Intent(Settings.ACTION_SETTINGS))
-                            } catch (_: Exception) {}
+                                mediaAccessLauncher.launch(Intent(Settings.ACTION_SETTINGS))
+                            } catch (_: RuntimeException) {
+                                showMediaPermissionDeniedFeedback = true
+                            }
                         }
                     }
                 ) {
@@ -398,7 +393,7 @@ fun SettingsScreen(
             },
             text = {
                 Text(
-                    text = "Notification Listener access was not granted. The media player remains disabled until access is granted in Android Settings.",
+                    text = "Notification Listener access was not granted. Your saved players are unchanged. Grant access in Android Settings to use them.",
                     color = StandByTextMuted,
                     fontSize = 13.sp,
                     fontFamily = FontFamily.SansSerif
@@ -480,11 +475,17 @@ fun SettingsScreen(
             },
             text = {
                 Text(
-                    text = "Calendar permission was not granted. The Calendar & Agenda widget remains disabled until permission is granted.",
+                    text = "Calendar permission was not granted. Your saved calendar widgets are unchanged.",
                     color = StandByTextMuted,
                     fontSize = 13.sp,
                     fontFamily = FontFamily.SansSerif
                 )
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showCalendarPermissionDeniedFeedback = false
+                    onOpenWidgetPermissions()
+                }) { Text("App settings") }
             },
             confirmButton = {
                 TextButton(onClick = { showCalendarPermissionDeniedFeedback = false }) {
@@ -562,11 +563,17 @@ fun SettingsScreen(
             },
             text = {
                 Text(
-                    text = "Approximate location permission was not granted. The Weather widget remains disabled until permission is granted.",
+                    text = "Approximate location permission was not granted. Your saved weather widgets are unchanged.",
                     color = StandByTextMuted,
                     fontSize = 13.sp,
                     fontFamily = FontFamily.SansSerif
                 )
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showWeatherPermissionDeniedFeedback = false
+                    onOpenWidgetPermissions()
+                }) { Text("App settings") }
             },
             confirmButton = {
                 TextButton(onClick = { showWeatherPermissionDeniedFeedback = false }) {
@@ -761,7 +768,7 @@ fun SettingsScreen(
                                 onBurnInProtectionChanged = onBurnInProtectionChanged,
                                 onKeepScreenAwakeChanged = onKeepScreenAwakeChanged,
                                 onShowBatteryStatusChanged = onShowBatteryStatusChanged,
-                                onToggleMediaPlayer = onToggleMediaPlayer,
+                                onToggleMediaPlayer = ::toggleMedia,
                                 onToggleCalendarAgenda = onToggleCalendarAgenda,
                                 onToggleWeatherWidget = onToggleWeatherWidget,
                                 onTogglePhotoFrame = onTogglePhotoFrame,
@@ -812,7 +819,7 @@ fun SettingsScreen(
                             onBurnInProtectionChanged = onBurnInProtectionChanged,
                             onKeepScreenAwakeChanged = onKeepScreenAwakeChanged,
                             onShowBatteryStatusChanged = onShowBatteryStatusChanged,
-                            onToggleMediaPlayer = onToggleMediaPlayer,
+                            onToggleMediaPlayer = ::toggleMedia,
                             onToggleCalendarAgenda = onToggleCalendarAgenda,
                             onToggleWeatherWidget = onToggleWeatherWidget,
                             onTogglePhotoFrame = onTogglePhotoFrame,
@@ -898,7 +905,7 @@ private fun SettingsContent(
     onBurnInProtectionChanged: (Boolean) -> Unit,
     onKeepScreenAwakeChanged: (Boolean) -> Unit,
     onShowBatteryStatusChanged: (Boolean) -> Unit,
-    onToggleMediaPlayer: (Boolean) -> Unit,
+    onToggleMediaPlayer: (Boolean, Boolean) -> Unit,
     onToggleCalendarAgenda: (Boolean) -> Unit,
     onToggleWeatherWidget: (Boolean) -> Unit = {},
     onTogglePhotoFrame: (Boolean) -> Unit = {},
@@ -1029,10 +1036,17 @@ private fun SettingsContent(
     // 5. Media Controls
     SettingsSection(title = "Media Controls") {
         SettingsToggleRow(
-            title = "Show media player",
-            subtitle = "Display track information and playback controls from compatible media apps",
+            title = "Media in Duo",
+            subtitle = "Hide or restore Duo players with their saved styles",
             checked = preferences.showMediaPlayer,
-            onCheckedChange = onToggleMediaPlayer,
+            onCheckedChange = { onToggleMediaPlayer(it, false) },
+            accentColor = accentColor
+        )
+        SettingsToggleRow(
+            title = "Media on fullscreen clock",
+            subtitle = "Show track information and playback controls below the clock",
+            checked = preferences.showFullscreenMedia,
+            onCheckedChange = { onToggleMediaPlayer(it, true) },
             accentColor = accentColor
         )
     }
@@ -1041,7 +1055,7 @@ private fun SettingsContent(
     SettingsSection(title = "Calendar & Agenda") {
         SettingsToggleRow(
             title = "Show calendar agenda",
-            subtitle = "Display current month and upcoming events from your calendar",
+            subtitle = "Show or hide Calendar in Duo. Schedule stays separate.",
             checked = preferences.showCalendarAgenda,
             onCheckedChange = onToggleCalendarAgenda,
             accentColor = accentColor
@@ -1052,7 +1066,7 @@ private fun SettingsContent(
     SettingsSection(title = "Weather & Forecast") {
         SettingsToggleRow(
             title = "Show weather",
-            subtitle = "Display local weather and forecast using approximate location and internet",
+            subtitle = "Show local weather in Duo using approximate location and internet",
             checked = preferences.showWeatherWidget,
             onCheckedChange = onToggleWeatherWidget,
             accentColor = accentColor
@@ -1063,7 +1077,7 @@ private fun SettingsContent(
     SettingsSection(title = "Photo Frame") {
         SettingsToggleRow(
             title = "Show photo frame",
-            subtitle = "Display personal photos as an ambient slideshow in widget stacks",
+            subtitle = "Show photos in Duo and enable the fullscreen slideshow. Hiding keeps your photos.",
             checked = preferences.showPhotoFrame,
             onCheckedChange = onTogglePhotoFrame,
             accentColor = accentColor

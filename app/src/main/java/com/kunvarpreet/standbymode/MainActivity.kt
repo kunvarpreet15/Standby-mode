@@ -87,6 +87,8 @@ import com.kunvarpreet.standbymode.core.configuration.ActivePanes
 import com.kunvarpreet.standbymode.core.configuration.DashboardLayout
 import com.kunvarpreet.standbymode.core.configuration.ClockAppearanceConfig
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfile
+import com.kunvarpreet.standbymode.core.configuration.DuoPanes
+import com.kunvarpreet.standbymode.core.widget.DuoWidgetType
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfileRepository
 import com.kunvarpreet.standbymode.core.configuration.PaneConfig
 import com.kunvarpreet.standbymode.core.display.BedsideBrightness
@@ -483,7 +485,7 @@ fun StandByAppShell(
     }
 
     // A widget added directly in a pane is independent of fullscreen preferences.
-    val shouldObserveMedia = visible.media(visible.panesVisible || preferences.showMediaPlayer)
+    val shouldObserveMedia = visible.media(visible.panesVisible || preferences.showFullscreenMedia)
 
     DisposableEffect(shouldObserveMedia, mediaSessionRepository) {
         if (shouldObserveMedia) {
@@ -534,7 +536,7 @@ fun StandByAppShell(
         }
     }
 
-    val openCalendarSettings = remember(context) {
+    val openAppSettings = remember(context) {
         {
             val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                 data = Uri.fromParts("package", context.packageName, null)
@@ -549,60 +551,50 @@ fun StandByAppShell(
         }
     }
 
-    val openWeatherSettings = remember(context) {
-        {
-            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.fromParts("package", context.packageName, null)
-            }
-            try {
-                context.startActivity(intent)
-            } catch (_: Exception) {
+    fun savePhotos(selection: List<String>) {
+        val resolver = context.contentResolver
+        val read = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        fun release(uris: Collection<String>) {
+            for (uri in uris) {
                 try {
-                    context.startActivity(Intent(Settings.ACTION_SETTINGS))
-                } catch (_: Exception) {}
+                    resolver.releasePersistableUriPermission(uri.toUri(), read)
+                } catch (_: SecurityException) {
+                    // The provider may already have revoked this grant.
+                } catch (_: IllegalArgumentException) {
+                    // A restored URI may no longer have a provider.
+                }
             }
+        }
+        coroutineScope.launch {
+            val acquired = mutableListOf<String>()
+            val obsolete = try {
+                if (selection.isNotEmpty()) {
+                    val existing = resolver.persistedUriPermissions.filter { it.isReadPermission }
+                        .mapTo(mutableSetOf()) { it.uri.toString() }
+                    for (uri in selection) {
+                        if (uri in existing) continue
+                        resolver.takePersistableUriPermission(uri.toUri(), read)
+                        acquired.add(uri)
+                    }
+                }
+                repository.updatePhotoFrameUris(selection)
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                release(acquired)
+                Toast.makeText(context, "Couldn’t save photos. Your previous selection is unchanged.",
+                    Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            release(obsolete)
+            if (selection.isEmpty()) AsyncPhotoLoader.clearCache()
         }
     }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(
-            maxItems = PhotoFrameLogic.MAX_PHOTO_COUNT
-        )
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = PhotoFrameLogic.MAX_PHOTO_COUNT)
     ) { uris ->
-        if (uris.isNotEmpty()) {
-            val sanitized = PhotoFrameLogic.sanitizeUriList(
-                uris.map { it.toString() },
-                PhotoFrameLogic.MAX_PHOTO_COUNT
-            )
-            val contentResolver = context.contentResolver
-            for (uriString in sanitized) {
-                try {
-                    val uri = uriString.toUri()
-                    contentResolver.takePersistableUriPermission(
-                        uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    )
-                } catch (e: Exception) {
-                    android.util.Log.w("MainActivity", "Failed to take persistable URI permission for $uriString", e)
-                }
-            }
-            val previousUris = preferences.photoFrameUris
-            val orphanedUris = PhotoFrameLogic.findOrphanedUris(previousUris, sanitized)
-            for (oldUriString in orphanedUris) {
-                try {
-                    val uri = oldUriString.toUri()
-                    contentResolver.releasePersistableUriPermission(
-                        uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    )
-                } catch (e: Exception) {
-                    android.util.Log.w("MainActivity", "Failed to release URI permission for $oldUriString", e)
-                }
-            }
-            coroutineScope.launch {
-                repository.updatePhotoFrameUris(sanitized)
-            }
-        }
+        val selected = PhotoFrameLogic.sanitizeUriList(uris.map { it.toString() })
+        if (selected.isNotEmpty()) savePhotos(selected)
     }
 
     val onLaunchPhotoPicker: () -> Unit = remember(photoPickerLauncher) {
@@ -617,27 +609,7 @@ fun StandByAppShell(
         }
     }
 
-    val onRemoveAllPhotos: () -> Unit = remember(context, preferences.photoFrameUris) {
-        {
-            val previousUris = preferences.photoFrameUris
-            val contentResolver = context.contentResolver
-            for (uriString in previousUris) {
-                try {
-                    val uri = uriString.toUri()
-                    contentResolver.releasePersistableUriPermission(
-                        uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    )
-                } catch (e: Exception) {
-                    android.util.Log.w("MainActivity", "Failed to release URI permission for $uriString", e)
-                }
-            }
-            AsyncPhotoLoader.clearCache()
-            coroutineScope.launch {
-                repository.updatePhotoFrameUris(emptyList())
-            }
-        }
-    }
+    val onRemoveAllPhotos: () -> Unit = { savePhotos(emptyList()) }
 
     val promptForLayout = storage.conflict && !postponed && isActivityForeground &&
         currentScreen == AppScreen.CLOCK && launchSource == LaunchSource.MANUAL && !foregroundAutoActivation
@@ -700,9 +672,9 @@ fun StandByAppShell(
                     onMediaNext = { mediaSessionRepository.skipToNext() },
                     onMediaSeek = { positionMillis -> mediaSessionRepository.seekTo(positionMillis) },
                     onOpenMediaPermissionSettings = openMediaSettings,
-                    onOpenCalendarPermissionSettings = openCalendarSettings,
+                    onOpenCalendarPermissionSettings = openAppSettings,
                     onCalendarRetry = { calendarRepository.refresh() },
-                    onOpenWeatherPermissionSettings = openWeatherSettings,
+                    onOpenWeatherPermissionSettings = openAppSettings,
                     onWeatherRetry = { weatherRepository.refresh() },
                     onLaunchPhotoPicker = onLaunchPhotoPicker,
                     onOpenFullscreenPhotoFrame = {
@@ -775,7 +747,15 @@ fun StandByAppShell(
                         }
                     }
                 },
-                preferences = editorPreferences,
+                preferences = editorPreferences.copy(
+                    showMediaPlayer = DuoPanes.contains(profile, DuoWidgetType.MEDIA),
+                    showCalendarAgenda = DuoPanes.contains(profile, DuoWidgetType.CALENDAR),
+                    showWeatherWidget = DuoPanes.contains(profile, DuoWidgetType.WEATHER)
+                ),
+                onOpenWidgetPermissions = openAppSettings,
+                onFullscreenMediaChanged = { enabled ->
+                    coroutineScope.launch { repository.updateFullscreenMedia(enabled) }
+                },
                 formattedTime = previewTime,
                 onClockFaceChanged = { face ->
                     editClock({ repository.updateClockFace(face) }) { it.copy(clockFaceType = face) }
@@ -1225,7 +1205,7 @@ fun FullscreenClockPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = if (preferences.showMediaPlayer) 88.dp else 24.dp),
+                .padding(bottom = if (preferences.showFullscreenMedia) 88.dp else 24.dp),
             contentAlignment = Alignment.Center
         ) {
             when (preferences.clockFace) {
@@ -1267,7 +1247,7 @@ fun FullscreenClockPage(
         }
 
         // Bottom-Center: Compact Media Widget (positioned comfortably above stationary page dots)
-        if (preferences.showMediaPlayer) {
+        if (preferences.showFullscreenMedia) {
             MediaMiniWidget(
                 uiState = mediaWidgetUiState,
                 isNightMode = preferences.isNightModeEnabled,

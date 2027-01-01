@@ -111,5 +111,6 @@ data class UserClockPreferences(
     val isOnboardingCompleted: Boolean = false,
     val lockDeviceOnNotificationActivation: Boolean = false,
     val nightSchedule: NightSchedule = NightSchedule(),
-    val wirelessChargingOnly: Boolean = false
+    val wirelessChargingOnly: Boolean = false,
+    val showFullscreenMedia: Boolean = showMediaPlayer
 )

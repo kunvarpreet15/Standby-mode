@@ -58,15 +58,16 @@ class MediaSessionRepository(private val context: Context) {
         return MediaSessionPolicy.isNotificationListenerGranted(context)
     }
 
+    private fun accessLost() {
+        stopObserving()
+        detachCurrentController()
+        _uiStateFlow.value = MediaWidgetUiState.UnavailableAccess
+    }
+
     // Re-checks permission access and immediately refreshes sessions if granted.
     fun refreshAccess() {
         if (!hasAccess()) {
-            if (isObserving) {
-                stopObserving()
-            } else {
-                detachCurrentController()
-            }
-            _uiStateFlow.value = MediaWidgetUiState.UnavailableAccess
+            accessLost()
             return
         }
         if (isObserving) {
@@ -82,8 +83,7 @@ class MediaSessionRepository(private val context: Context) {
         if (isObserving) return
 
         if (!hasAccess()) {
-            detachCurrentController()
-            _uiStateFlow.value = MediaWidgetUiState.UnavailableAccess
+            accessLost()
             return
         }
 
@@ -120,8 +120,7 @@ class MediaSessionRepository(private val context: Context) {
 
     private fun refreshActiveSessions() {
         if (!hasAccess()) {
-            detachCurrentController()
-            _uiStateFlow.value = MediaWidgetUiState.UnavailableAccess
+            accessLost()
             return
         }
 
@@ -129,8 +128,7 @@ class MediaSessionRepository(private val context: Context) {
             mediaSessionManager?.getActiveSessions(componentName) ?: emptyList()
         } catch (e: SecurityException) {
             Log.w("MediaSessionRepo", "SecurityException getting active sessions", e)
-            detachCurrentController()
-            _uiStateFlow.value = MediaWidgetUiState.UnavailableAccess
+            accessLost()
             return
         } catch (e: Exception) {
             Log.e("MediaSessionRepo", "Unexpected error querying active sessions", e)
@@ -143,6 +141,7 @@ class MediaSessionRepository(private val context: Context) {
     private fun handleActiveSessionsChanged(controllers: List<MediaController>) {
         if (!isObserving) return
 
+        if (!hasAccess()) return accessLost()
         val candidates = controllers.map { controller ->
             val playbackState = try {
                 controller.playbackState
@@ -236,6 +235,8 @@ class MediaSessionRepository(private val context: Context) {
     }
 
     private fun updatePlaybackInfo() {
+        if (!isObserving) return
+        if (!hasAccess()) return accessLost()
         val controller = selectedController
         if (controller == null) {
             val accessState = if (hasAccess()) MediaAccessState.PERMISSION_GRANTED else MediaAccessState.PERMISSION_REQUIRED
@@ -253,6 +254,7 @@ class MediaSessionRepository(private val context: Context) {
 
     fun playPause() {
         try {
+            if (!hasAccess()) return accessLost()
             val controller = selectedController ?: return
             val playbackState = controller.playbackState ?: return
             val isPlaying = playbackState.state == PlaybackState.STATE_PLAYING
@@ -274,6 +276,7 @@ class MediaSessionRepository(private val context: Context) {
 
     fun skipToPrevious() {
         try {
+            if (!hasAccess()) return accessLost()
             val controller = selectedController ?: return
             val playbackState = controller.playbackState ?: return
             val isPlaying = playbackState.state == PlaybackState.STATE_PLAYING
@@ -291,6 +294,7 @@ class MediaSessionRepository(private val context: Context) {
 
     fun skipToNext() {
         try {
+            if (!hasAccess()) return accessLost()
             val controller = selectedController ?: return
             val playbackState = controller.playbackState ?: return
             val isPlaying = playbackState.state == PlaybackState.STATE_PLAYING
@@ -308,6 +312,7 @@ class MediaSessionRepository(private val context: Context) {
 
     fun seekTo(targetPositionMillis: Long) {
         try {
+            if (!hasAccess()) return accessLost()
             val controller = selectedController ?: return
             val playbackState = controller.playbackState ?: return
             val duration = controller.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L

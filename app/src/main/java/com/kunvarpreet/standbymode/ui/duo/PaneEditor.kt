@@ -65,6 +65,18 @@ internal fun PaneEditor(
 ) {
     val id = pane.paneId
     val active = pane.activeWidget
+    var undo by remember(id) { mutableStateOf<DisplayProfileRepository.PaneUndo?>(null) }
+    var editFailed by remember(id) { mutableStateOf(false) }
+    fun change(instanceId: String, replacement: WidgetInstanceConfig? = null) {
+        scope.launch {
+            undo = try {
+                repository.changeFromEditor(pane, layoutState?.slot, instanceId, replacement)
+            } catch (_: java.io.IOException) {
+                null
+            }
+            editFailed = undo == null
+        }
+    }
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var choosing by rememberSaveable(id) { mutableStateOf(false) }
     if (choosing && layoutState != null && DashboardLayout.canSwitch(layoutState)) {
@@ -146,10 +158,8 @@ internal fun PaneEditor(
                         TextButton(onClick = {
                             val widget = WidgetInstanceConfig(widgetType = type)
                             val oldId = replacing
-                            scope.launch {
-                                if (oldId == null) repository.addWidgetToPane(id, widget, select = true)
-                                else repository.replaceWidgetInPane(id, oldId, widget)
-                            }
+                            if (oldId == null) scope.launch { repository.addWidgetToPane(id, widget, select = true) }
+                            else change(oldId, widget)
                             closePicker()
                         }) { Text(type.displayName) }
                     }
@@ -200,7 +210,7 @@ internal fun PaneEditor(
                     TextButton(onClick = { adding = true }) { Text("Add widget") }
                     if (active != null) {
                         TextButton(onClick = { replacing = active.instanceId }) { Text("Replace") }
-                        TextButton(onClick = { scope.launch { repository.removeWidgetFromPane(id, active.instanceId) } }) {
+                        TextButton(onClick = { change(active.instanceId) }) {
                             Text("Remove")
                         }
                         TextButton(enabled = pane.selectedIndex > 0, onClick = {
@@ -228,6 +238,21 @@ internal fun PaneEditor(
                         scope.launch { repository.updateWidgetClockAppearance(id, active.instanceId, change) }
                     }
                 }
+            }
+        },
+        dismissButton = {
+            if (editFailed) Text("Couldn’t apply the edit.")
+            undo?.takeIf { it.after == pane }?.let { change ->
+                TextButton(onClick = {
+                    scope.launch {
+                        editFailed = try {
+                            !repository.undoPaneChange(change)
+                        } catch (_: java.io.IOException) {
+                            true
+                        }
+                        if (!editFailed) undo = null
+                    }
+                }) { Text("Undo") }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }

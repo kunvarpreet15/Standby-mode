@@ -57,6 +57,7 @@ private object PreferencesKeys {
     val IS_BURN_IN_PROTECTION_ENABLED = booleanPreferencesKey("is_burn_in_protection_enabled")
     val KEEP_SCREEN_AWAKE = booleanPreferencesKey("keep_screen_awake")
     val SHOW_BATTERY_STATUS = booleanPreferencesKey("show_battery_status")
+    val FULLSCREEN_MEDIA = booleanPreferencesKey("show_fullscreen_media")
     val SHOW_MEDIA_PLAYER = booleanPreferencesKey("show_media_player")
     val SHOW_CALENDAR_AGENDA = booleanPreferencesKey("show_calendar_agenda")
     val SHOW_WEATHER_WIDGET = booleanPreferencesKey("show_weather_widget")
@@ -107,6 +108,7 @@ private fun readClockPreferences(preferences: Preferences): UserClockPreferences
         keepScreenAwake = keepScreenAwake,
         showBatteryStatus = showBatteryStatus,
         showMediaPlayer = showMediaPlayer,
+        showFullscreenMedia = preferences[PreferencesKeys.FULLSCREEN_MEDIA] ?: showMediaPlayer,
         showCalendarAgenda = showCalendarAgenda,
         showWeatherWidget = showWeatherWidget,
         showPhotoFrame = showPhotoFrame,
@@ -121,9 +123,10 @@ private fun readClockPreferences(preferences: Preferences): UserClockPreferences
 /**
  * Repository managing persistent clock preferences via Jetpack DataStore.
  */
-class PreferencesRepository(private val context: Context) {
+class PreferencesRepository internal constructor(private val store: DataStore<Preferences>) {
+    constructor(context: Context) : this(context.clockDataStore)
 
-    val preferencesFlow: Flow<UserClockPreferences> = context.clockDataStore.data
+    val preferencesFlow: Flow<UserClockPreferences> = store.data
         .catch { exception ->
             if (exception is IOException) {
                 emit(emptyPreferences())
@@ -135,7 +138,7 @@ class PreferencesRepository(private val context: Context) {
 
     private suspend fun safeEdit(action: suspend (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         try {
-            context.clockDataStore.edit(action)
+            store.edit(action)
         } catch (e: IOException) {
             android.util.Log.e("PreferencesRepository", "I/O error updating clock preferences in DataStore", e)
         }
@@ -213,9 +216,17 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
+    suspend fun updateFullscreenMedia(enabled: Boolean) = safeEdit {
+        it[PreferencesKeys.FULLSCREEN_MEDIA] = enabled
+    }
+
     suspend fun updateShowMediaPlayer(showMediaPlayer: Boolean) {
         safeEdit { preferences ->
             if (DisplayProfileRepository.setWidgetEnabled(preferences, DuoWidgetType.MEDIA, showMediaPlayer)) {
+                // Before the switches were split, one value controlled both surfaces.
+                if (PreferencesKeys.FULLSCREEN_MEDIA !in preferences) {
+                    preferences[PreferencesKeys.FULLSCREEN_MEDIA] = preferences[PreferencesKeys.SHOW_MEDIA_PLAYER] ?: false
+                }
                 preferences[PreferencesKeys.SHOW_MEDIA_PLAYER] = showMediaPlayer
             }
         }
@@ -245,11 +256,15 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun updatePhotoFrameUris(uris: List<String>) {
+    /** Return grants safe to release only after the new selection is durable. */
+    suspend fun updatePhotoFrameUris(uris: List<String>): List<String> {
         val sanitized = PhotoFrameLogic.sanitizeUriList(uris)
-        safeEdit { preferences ->
+        var previous = emptyList<String>()
+        store.edit { preferences ->
+            previous = PhotoFrameLogic.deserializeUriList(preferences[PreferencesKeys.PHOTO_FRAME_URIS])
             preferences[PreferencesKeys.PHOTO_FRAME_URIS] = PhotoFrameLogic.serializeUriList(sanitized)
         }
+        return PhotoFrameLogic.findOrphanedUris(previous, sanitized)
     }
 
     suspend fun updateAutoActivateOnChargeAndLandscape(enabled: Boolean) {

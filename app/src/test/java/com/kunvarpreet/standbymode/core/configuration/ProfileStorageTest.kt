@@ -12,6 +12,7 @@ import com.kunvarpreet.standbymode.core.configuration.DisplayProfileRepository.C
 import com.kunvarpreet.standbymode.core.configuration.DisplayProfileRepository.Companion.KEY_SCHEMA_VERSION
 import com.kunvarpreet.standbymode.core.preferences.ClockFaceType
 import com.kunvarpreet.standbymode.core.preferences.DuoProfileMigration
+import com.kunvarpreet.standbymode.core.preferences.PreferencesRepository
 import com.kunvarpreet.standbymode.core.widget.BatteryStyle
 import com.kunvarpreet.standbymode.core.widget.DuoPanelStyle
 import com.kunvarpreet.standbymode.core.widget.panelStyle
@@ -63,6 +64,145 @@ class ProfileStorageTest {
             block(store, DisplayProfileRepository(store))
         } finally {
             job.cancelAndJoin()
+        }
+    }
+
+    @Test fun hidingPhotosKeepsGrantsAndReplacementReturnsOnlyObsoleteUris() = runBlocking {
+        val first = "content://photo/one"
+        val second = "content://photo/two"
+        open(migrate = false) { store, repo ->
+            val settings = PreferencesRepository(store)
+            store.edit { it[KEY_ACTIVE_PROFILE_JSON] = raw }
+            assertTrue(settings.updatePhotoFrameUris(listOf(first, second)).isEmpty())
+            settings.updateShowPhotoFrame(true)
+            val original = repo.profileFlow.first()
+            settings.updateShowPhotoFrame(false)
+            assertEquals(listOf(first, second), settings.preferencesFlow.first().photoFrameUris)
+            settings.updateShowPhotoFrame(true)
+            assertEquals(original, repo.profileFlow.first())
+            assertEquals(listOf(first), settings.updatePhotoFrameUris(listOf(second, second)))
+            assertEquals(listOf(second), settings.preferencesFlow.first().photoFrameUris)
+            assertEquals(listOf(second), settings.updatePhotoFrameUris(emptyList()))
+        }
+    }
+
+    @Test fun oldMediaPreferenceInitiallyControlsBothThenFullscreenStaysIndependent() = runBlocking {
+        val legacy = booleanPreferencesKey("show_media_player")
+        open(migrate = false) { store, repo ->
+            store.edit {
+                it[legacy] = true
+                it[KEY_ACTIVE_PROFILE_JSON] = raw
+                it[photos] = "[]"
+                it[onboarded] = true
+            }
+            val settings = PreferencesRepository(store)
+            val before = store.data.first()
+            assertTrue(settings.preferencesFlow.first().showFullscreenMedia)
+            assertEquals(before, store.data.first())
+            settings.updateShowMediaPlayer(false)
+            assertFalse(DuoPanes.contains(repo.profileFlow.first(), DuoWidgetType.MEDIA))
+            assertTrue(settings.preferencesFlow.first().showFullscreenMedia)
+        }
+        open { store, repo ->
+            val settings = PreferencesRepository(store)
+            assertTrue(settings.preferencesFlow.first().showFullscreenMedia)
+            settings.updateShowMediaPlayer(true)
+            assertEquals(base, repo.profileFlow.first())
+            val before = store.data.first()
+            settings.updateFullscreenMedia(false)
+            assertFalse(settings.preferencesFlow.first().showFullscreenMedia)
+            assertEquals(true, store.data.first()[legacy])
+            assertEquals(before[KEY_ACTIVE_PROFILE_JSON], store.data.first()[KEY_ACTIVE_PROFILE_JSON])
+            assertEquals(true, store.data.first()[onboarded])
+        }
+    }
+
+    @Test fun switchesRestoreDuplicateStylesSelectionAndExactOrderAcrossRestart() = runBlocking {
+        val media = DuoWidgetType.MEDIA
+        val calendar = DuoWidgetType.CALENDAR
+        val weather = DuoWidgetType.WEATHER
+        val photosType = DuoWidgetType.PHOTO_FRAME
+        val a = WidgetInstanceConfig("cover", media, customSettings = mapOf("appearance.style" to "album_art", "future" to "keep"))
+        val b = WidgetInstanceConfig("small", media, customSettings = mapOf("appearance.style" to "compact"))
+        val widgets = listOf(a, WidgetInstanceConfig("weather", weather),
+            WidgetInstanceConfig("calendar", calendar, customSettings = mapOf("appearance.style" to "agenda")),
+            b, WidgetInstanceConfig("photos", photosType, appWidgetId = 42))
+        val duo = base.updatePane(left) { PaneConfig(left, widgets, 3) }
+        val original = DashboardLayout.preview(DashboardLayout.preview(duo, DisplayProfile.LAYOUT_QUAD),
+            DisplayProfile.LAYOUT_SIX)
+        open(migrate = false) { store, repo ->
+            store.edit {
+                it[KEY_ACTIVE_PROFILE_JSON] = raw
+                it[photos] = "[\"content://kept\"]"
+                it[charging] = true
+                it[night] = 1212
+            }
+            assertTrue(repo.saveProfile(original))
+            for (type in listOf(media, weather, photosType, calendar)) {
+                store.edit { assertTrue(DisplayProfileRepository.setWidgetEnabled(it, type, false)) }
+            }
+            assertTrue(repo.profileFlow.first().getPane(left)!!.widgets.isEmpty())
+        }
+        open { store, repo ->
+            assertTrue(repo.profileFlow.first().getPane(left)!!.widgets.isEmpty())
+            for (type in listOf(photosType, weather, media, calendar)) {
+                store.edit { assertTrue(DisplayProfileRepository.setWidgetEnabled(it, type, true)) }
+            }
+            assertEquals(original, repo.profileFlow.first())
+            val saved = store.data.first()
+            assertEquals(raw, saved[KEY_ACTIVE_PROFILE_JSON])
+            assertEquals("[\"content://kept\"]", saved[photos])
+            assertEquals(true, saved[charging])
+            assertEquals(1212, saved[night])
+        }
+        open { _, repo -> assertEquals(original, repo.profileFlow.first()) }
+    }
+
+    @Test fun firstEnableSeedsBothAndLaterEditsWinOverHiddenSelection() = runBlocking {
+        val type = DuoWidgetType.PHOTO_FRAME
+        open(migrate = false) { store, repo ->
+            store.edit { it[KEY_ACTIVE_PROFILE_JSON] = raw }
+            suspend fun toggle(value: Boolean) {
+                store.edit { assertTrue(DisplayProfileRepository.setWidgetEnabled(it, type, value)) }
+            }
+            toggle(true)
+            val original = repo.profileFlow.first()
+            for (id in DuoPanes.ids) assertEquals(type, original.getPane(id)!!.widgets.last().widgetType)
+            val pane = original.getPane(left)!!
+            repo.selectWidget(left, pane.widgets.last().instanceId)
+            toggle(false)
+            toggle(false)
+            repo.selectWidget(left, pane.widgets[1].instanceId)
+            repo.removeWidgetFromPane(left, pane.widgets.first().instanceId)
+            repo.addWidgetToPane(left, WidgetInstanceConfig("extra", DuoWidgetType.CLOCK))
+            toggle(true)
+            val restored = repo.profileFlow.first().getPane(left)!!
+            assertEquals(pane.widgets.drop(1), restored.widgets.dropLast(1))
+            assertEquals(pane.widgets[1], restored.activeWidget)
+            assertEquals("extra", restored.widgets.last().instanceId)
+        }
+    }
+
+    @Test fun undoRestoresExactPaneAndRejectsStaleChanges() = runBlocking {
+        open(migrate = false) { store, repo ->
+            store.edit { it[KEY_ACTIVE_PROFILE_JSON] = raw }
+            val before = base.getPane(right)!!
+            val id = before.activeWidget!!.instanceId
+            val remove = requireNotNull(repo.changeFromEditor(before, ProfileSlot.COMPATIBLE, id))
+            repo.updatePaneSelectedIndex(left, 1)
+            assertTrue(repo.undoPaneChange(remove))
+            assertEquals(before, repo.profileFlow.first().getPane(right))
+            assertEquals(1, repo.profileFlow.first().getPane(left)!!.selectedIndex)
+            val replacement = WidgetInstanceConfig(widgetType = DuoWidgetType.SCHEDULE)
+            val replace = requireNotNull(repo.changeFromEditor(before, ProfileSlot.COMPATIBLE, id, replacement))
+            assertTrue(repo.undoPaneChange(replace))
+            assertEquals(before, repo.profileFlow.first().getPane(right))
+            val later = requireNotNull(repo.changeFromEditor(before, ProfileSlot.EXTENDED, id))
+            repo.addWidgetToPane(right, WidgetInstanceConfig("added", DuoWidgetType.BATTERY_STATUS))
+            val saved = store.data.first()
+            assertFalse(repo.undoPaneChange(later))
+            assertNull(repo.changeFromEditor(before, ProfileSlot.EXTENDED, id))
+            assertEquals(saved, store.data.first())
         }
     }
 
@@ -241,7 +381,10 @@ class ProfileStorageTest {
                 val updated = repo.profileFlow.first()
                 assertEquals(extra, updated.panes.filterKeys { it in extra })
                 for (id in DuoPanes.ids) {
-                    assertEquals(enabled, updated.panes.getValue(id).widgets.any { it.widgetType == DuoWidgetType.CALENDAR })
+                    // A restore must not add a Calendar to the clock-only left pane.
+                    val original = base.panes.getValue(id)
+                    if (enabled) assertEquals(original, updated.panes.getValue(id))
+                    else assertFalse(updated.panes.getValue(id).widgets.any { it.widgetType == DuoWidgetType.CALENDAR })
                 }
             }
             repo.updateWidgetClockAppearance("six_5", "shared-id") { it.copy(showSeconds = true) }

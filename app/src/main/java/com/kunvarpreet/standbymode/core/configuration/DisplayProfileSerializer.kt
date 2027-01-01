@@ -46,39 +46,15 @@ object DisplayProfileSerializer {
             paneJson.put("selectedIndex", paneConfig.selectedIndex)
 
             val widgetsArray = JSONArray()
-            for (widget in paneConfig.widgets) {
-                if (widget.widgetType == DuoWidgetType.UNAVAILABLE) {
-                    widgetsArray.put(JSONObject(requireNotNull(widget.unavailableRecord)))
-                    continue
+            for (widget in paneConfig.widgets) widgetsArray.put(encodeWidget(widget))
+            // Keep optional hidden instances outside the visible array for older readers.
+            if (paneConfig.hiddenWidgets.isNotEmpty()) {
+                val saved = JSONObject()
+                for ((position, widget) in paneConfig.hiddenWidgets) {
+                    saved.put(position.toString(), encodeWidget(widget))
                 }
-                val widgetJson = objectWithExtras(widget.extraFields)
-                widgetJson.put("instanceId", widget.instanceId)
-                widgetJson.put("widgetType", requireNotNull(WidgetCatalog.definition(widget.widgetType)).wireName)
-                if (widget.appWidgetId != null) {
-                    widgetJson.put("appWidgetId", widget.appWidgetId)
-                }
-
-                if (widget.clockAppearance != null) {
-                    val clockJson = objectWithExtras(widget.clockAppearance.extraFields)
-                    clockJson.put("clockFaceType", widget.clockAppearance.clockFaceType.name)
-                    clockJson.put("accentColor", widget.clockAppearance.accentColor.name)
-                    clockJson.put("fontFamily", widget.clockAppearance.fontFamily)
-                    clockJson.put("size", widget.clockAppearance.size.name)
-                    clockJson.put("showSeconds", widget.clockAppearance.showSeconds)
-                    clockJson.put("showDateCapsule", widget.clockAppearance.showDateCapsule)
-                    clockJson.put("use24HourFormat", widget.clockAppearance.use24HourFormat)
-                    widgetJson.put("clockAppearance", clockJson)
-                }
-
-                if (widget.customSettings.isNotEmpty()) {
-                    val settingsObj = JSONObject()
-                    for ((k, v) in widget.customSettings) {
-                        settingsObj.put(k, v)
-                    }
-                    widgetJson.put("customSettings", settingsObj)
-                }
-
-                widgetsArray.put(widgetJson)
+                paneJson.put("duoHiddenWidgets", saved)
+                paneConfig.hiddenSelection?.let { paneJson.put("duoHiddenSelection", it) }
             }
             paneJson.put("widgets", widgetsArray)
             panesObj.put(paneId, paneJson)
@@ -86,6 +62,39 @@ object DisplayProfileSerializer {
         root.put("panes", panesObj)
 
         return root.toString()
+    }
+
+    private fun encodeWidget(widget: WidgetInstanceConfig): JSONObject {
+        if (widget.widgetType == DuoWidgetType.UNAVAILABLE) {
+            return JSONObject(requireNotNull(widget.unavailableRecord))
+        }
+        val widgetJson = objectWithExtras(widget.extraFields)
+        widgetJson.put("instanceId", widget.instanceId)
+        widgetJson.put("widgetType", requireNotNull(WidgetCatalog.definition(widget.widgetType)).wireName)
+        if (widget.appWidgetId != null) {
+            widgetJson.put("appWidgetId", widget.appWidgetId)
+        }
+
+        if (widget.clockAppearance != null) {
+            val clockJson = objectWithExtras(widget.clockAppearance.extraFields)
+            clockJson.put("clockFaceType", widget.clockAppearance.clockFaceType.name)
+            clockJson.put("accentColor", widget.clockAppearance.accentColor.name)
+            clockJson.put("fontFamily", widget.clockAppearance.fontFamily)
+            clockJson.put("size", widget.clockAppearance.size.name)
+            clockJson.put("showSeconds", widget.clockAppearance.showSeconds)
+            clockJson.put("showDateCapsule", widget.clockAppearance.showDateCapsule)
+            clockJson.put("use24HourFormat", widget.clockAppearance.use24HourFormat)
+            widgetJson.put("clockAppearance", clockJson)
+        }
+
+        if (widget.customSettings.isNotEmpty()) {
+            val settingsObj = JSONObject()
+            for ((k, v) in widget.customSettings) {
+                settingsObj.put(k, v)
+            }
+            widgetJson.put("customSettings", settingsObj)
+        }
+        return widgetJson
     }
 
     fun deserializeProfile(jsonString: String?): DisplayProfile =
@@ -122,6 +131,18 @@ object DisplayProfileSerializer {
                     if (paneId.isBlank() || paneJson.optString("paneId", paneId) != paneId) return null
                     val selectedIndex = paneJson.optInt("selectedIndex", 0)
                     val widgetsArray = paneJson.getJSONArray("widgets")
+                    val visibleCount = widgetsArray.length()
+                    val positions = mutableListOf<Int>()
+                    if (paneJson.has("duoHiddenWidgets")) {
+                        if (paneId !in DuoPanes.ids) return null
+                        val hidden = paneJson.getJSONObject("duoHiddenWidgets")
+                        for (key in hidden.keys()) {
+                            val position = key.toIntOrNull() ?: return null
+                            if (position < 0 || position.toString() != key) return null
+                            positions.add(position)
+                            widgetsArray.put(hidden.getJSONObject(key))
+                        }
+                    }
                     val widgetsList = mutableListOf<WidgetInstanceConfig>()
 
                     for (i in 0 until widgetsArray.length()) {
@@ -183,11 +204,21 @@ object DisplayProfileSerializer {
                         )
                     }
 
+                    val hidden = positions.zip(widgetsList.drop(visibleCount)).toMap()
+                    if (hidden.values.any { it.widgetType !in DuoPanes.switchable }) return null
+                    val preferred = if (paneJson.has("duoHiddenSelection")) {
+                        paneJson.getString("duoHiddenSelection").also { id ->
+                            if (hidden.values.none { it.instanceId == id }) return null
+                        }
+                    } else null
                     panesMap[paneId] = PaneConfig(
                         paneId = paneId,
-                        widgets = widgetsList,
-                        extraFields = paneJson.extras("paneId", "widgets", "selectedIndex"),
-                        selectedIndex = selectedIndex.coerceIn(0, widgetsList.lastIndex.coerceAtLeast(0))
+                        widgets = widgetsList.take(visibleCount),
+                        hiddenWidgets = hidden,
+                        hiddenSelection = preferred,
+                        extraFields = paneJson.extras("paneId", "widgets", "selectedIndex",
+                            "duoHiddenWidgets", "duoHiddenSelection"),
+                        selectedIndex = selectedIndex.coerceIn(0, (visibleCount - 1).coerceAtLeast(0))
                     )
                 }
             }

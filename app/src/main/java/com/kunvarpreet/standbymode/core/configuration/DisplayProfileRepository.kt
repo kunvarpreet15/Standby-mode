@@ -36,13 +36,13 @@ class DisplayProfileRepository(
 
         // Legacy settings switches edit only the original Duo stacks. Grid stacks are independent.
         internal fun setWidgetEnabled(preferences: MutablePreferences, type: DuoWidgetType, enabled: Boolean) =
-            ProfileStorage.mutate(preferences) { profile ->
+            type in DuoPanes.switchable && ProfileStorage.mutate(preferences) { profile ->
+                // Seed both panes on first enable only. Restoring must respect a one-pane setup.
+                val existing = DuoPanes.contains(profile, type) || DuoPanes.ids.any { id ->
+                    profile.getPane(id)?.hiddenWidgets?.values?.any { it.widgetType == type } == true
+                }
                 val panes = profile.panes.mapValues { (id, pane) ->
-                    if (id !in DuoPanes.ids) return@mapValues pane
-                    if (pane.widgets.any { it.widgetType == type } == enabled) return@mapValues pane
-                    val widgets = if (enabled) pane.widgets + WidgetInstanceConfig(widgetType = type)
-                        else pane.widgets.filterNot { it.widgetType == type }
-                    pane.withWidgets(widgets)
+                    if (id !in DuoPanes.ids) pane else pane.setVisibility(type, enabled, addMissing = !existing)
                 }
                 profile.copy(panes = panes)
             }
@@ -133,10 +133,53 @@ class DisplayProfileRepository(
             current.updatePane(paneId) { pane ->
                 pane.copy(
                     widgets = pane.widgets + widget,
-                    selectedIndex = if (select) pane.widgets.size else pane.selectedIndex
+                    selectedIndex = if (select) pane.widgets.size else pane.selectedIndex,
+                    hiddenSelection = if (select) null else pane.hiddenSelection
                 )
             }
         }
+    }
+
+    // Undo is scoped to the exact pane, saved copy and post-edit state the editor displayed.
+    internal data class PaneUndo(
+        val slot: ProfileSlot,
+        val profileId: String,
+        val before: PaneConfig,
+        val after: PaneConfig
+    )
+
+    internal suspend fun changeFromEditor(
+        pane: PaneConfig,
+        slot: ProfileSlot?,
+        instanceId: String,
+        replacement: WidgetInstanceConfig? = null
+    ): PaneUndo? {
+        val index = pane.widgets.indexOfFirst { it.instanceId == instanceId }
+        if (index < 0) return null
+        val after = if (replacement == null) pane.withWidgets(pane.widgets.filterNot { it.instanceId == instanceId })
+            else pane.copy(widgets = pane.widgets.toMutableList().apply { set(index, replacement) })
+        var undo: PaneUndo? = null
+        dataStore.edit { prefs ->
+            val state = ProfileStorage.read(prefs)
+            if ((slot != null && state.slot != slot) || state.profile.getPane(pane.paneId) != pane) return@edit
+            if (ProfileStorage.mutate(prefs) { it.updatePane(pane.paneId) { after } }) {
+                undo = PaneUndo(ProfileStorage.read(prefs).slot, state.profile.id, pane, after)
+            }
+        }
+        return undo
+    }
+
+    internal suspend fun undoPaneChange(change: PaneUndo): Boolean {
+        var restored = false
+        dataStore.edit { prefs ->
+            val state = ProfileStorage.read(prefs)
+            if (state.slot == change.slot && state.profile.id == change.profileId &&
+                state.profile.getPane(change.after.paneId) == change.after
+            ) {
+                restored = ProfileStorage.mutate(prefs) { it.updatePane(change.before.paneId) { change.before } }
+            }
+        }
+        return restored
     }
 
     /**

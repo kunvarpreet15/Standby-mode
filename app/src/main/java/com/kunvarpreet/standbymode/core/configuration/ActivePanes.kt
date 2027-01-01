@@ -15,6 +15,12 @@ internal data class PaneCell(
 }
 
 internal object DuoPanes {
+    val switchable = setOf(DuoWidgetType.MEDIA, DuoWidgetType.CALENDAR,
+        DuoWidgetType.WEATHER, DuoWidgetType.PHOTO_FRAME)
+
+    fun contains(profile: DisplayProfile, type: DuoWidgetType) =
+        ids.any { id -> profile.getPane(id)?.widgets?.any { it.widgetType == type } == true }
+
     val ids = listOf(PaneConfig.PANE_LEFT, PaneConfig.PANE_RIGHT)
 
     fun cell(pane: PaneConfig) = when (pane.paneId) {

@@ -20,7 +20,13 @@ Open **StandBy Mode** and follow the setup screens. You can skip all optional pe
 
 **Try Quad (2 × 2) or Six (3 × 2)** by pressing and holding a pane on the first page. Choose **Dashboard layout**, select **Quad** or **Six**, then tap **Apply**. On first use, each grid copies Duo’s two selected built-in widgets into the first two cells and leaves the rest empty. Canceling the preview leaves your layout unchanged. Tap an empty cell to add a widget. Swipe vertically within a cell to change its stack. The gear moves to the lower right in both grids.
 
-Duo, Quad and Six keep independent stacks, selections and styles. Choose **Dashboard layout → Duo → Apply** to return. Settings switches for adding or removing widgets still target Duo. Use each grid cell’s editor to change its contents. Small cells show compact versions of some widgets, and only the first visible photo cell advances automatically. If the window or text size leaves too little room, the app displays Duo temporarily and restores your chosen grid when it fits again.
+Duo, Quad and Six keep independent stacks, selections and styles. Choose **Dashboard layout → Duo → Apply** to return. Widget visibility switches in Settings target Duo. Use each grid cell’s editor to change its contents. Small cells show compact versions of some widgets, and only the first visible photo cell advances automatically. If the window or text size leaves too little room, the app displays Duo temporarily and restores your chosen grid when it fits again.
+
+**Hide or restore widgets** in Settings. Switching off Media, Calendar, Weather or Photo Frame keeps each Duo copy, its position and its style. Switching it back on restores the original selection unless you chose a different widget in the meantime. First-time setup adds a copy to each Duo pane. Quad and Six are independent. Hiding Photo Frame also pauses the fullscreen slideshow and keeps the selected photos.
+
+**Media in Duo** and **Media on fullscreen clock** have separate switches. The fullscreen switch inherits your previous media setting on upgrade. Denying or revoking access leaves saved widgets in place. Use the access prompt in the widget to restore access. Android notification access alone never starts notification counting.
+
+**Undo an edit** by tapping **Undo** after **Remove** or **Replace** while the pane editor is still open. This restores the last change if that pane has not been edited again. Closing the editor ends the undo opportunity.
 
 **Customize a Duo clock** by pressing and holding its pane, selecting a clock and tapping **Clock style**. Bold Digital offers Minimal, Large and Modern. Analog offers Classic, Bauhaus and Chronograph. Tap **Apply** to save a design or **Original** and then **Apply** to restore the standard face. Each clock remembers its digital and analog choices separately. Retro Flip, the fullscreen clock and the screen saver keep their existing designs.
 

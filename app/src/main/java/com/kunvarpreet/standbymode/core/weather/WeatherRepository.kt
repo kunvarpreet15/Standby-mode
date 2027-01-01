@@ -94,8 +94,7 @@ class WeatherRepository(
         if (!isObserving) return
         refreshTimer?.cancel()
         if (!hasLocationPermission()) {
-            _uiState.value = WeatherUiState.PermissionRequired()
-            return
+            return permissionLost()
         }
 
         val cached = cachedForecast
@@ -119,6 +118,7 @@ class WeatherRepository(
                     acquireApproximateLocation()
                 }
 
+                if (!hasLocationPermission()) return@launch permissionLost()
                 if (location == null) {
                     if (currentRequestId == requestCounter.get()) {
                         _uiState.value = WeatherUiState.LocationUnavailable
@@ -130,16 +130,21 @@ class WeatherRepository(
                     resolveLocality(location.latitude, location.longitude)
                 }
 
+                if (!hasLocationPermission()) return@launch permissionLost()
                 val forecast = withContext(ioDispatcher) {
                     fetchForecast(location.latitude, location.longitude, localityName)
                 }
 
                 if (currentRequestId == requestCounter.get()) {
+                    if (!hasLocationPermission()) return@launch permissionLost()
                     cachedForecast = forecast
                     _uiState.value = WeatherUiState.Loaded(forecast)
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: SecurityException) {
+                if (!hasLocationPermission()) permissionLost()
+                else _uiState.value = WeatherUiState.LocationUnavailable
             } catch (e: UnknownHostException) {
                 Log.w(tag, "No network connection for weather forecast", e)
                 if (currentRequestId == requestCounter.get()) {
@@ -157,6 +162,14 @@ class WeatherRepository(
                 }
             }
         }
+    }
+
+    private fun permissionLost() {
+        requestCounter.incrementAndGet()
+        activeJob?.cancel()
+        refreshTimer?.cancel()
+        cachedForecast = null
+        _uiState.value = WeatherUiState.PermissionRequired()
     }
 
     private fun scheduleRefresh(updatedAt: Long?) {

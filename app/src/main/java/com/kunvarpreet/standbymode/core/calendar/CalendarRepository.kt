@@ -86,6 +86,8 @@ class CalendarRepository(
                 true,
                 observer
             )
+        } catch (_: SecurityException) {
+            return permissionLost()
         } catch (e: Exception) {
             Log.w(tag, "Failed to register calendar content observer", e)
         }
