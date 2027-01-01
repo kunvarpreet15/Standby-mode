@@ -337,7 +337,7 @@ fun SettingsScreen(
             },
             text = {
                 Text(
-                    text = "StandBy Mode displays track information and playback controls from compatible media apps on your bedside clock.\n\nTo discover active playback, Android requires Notification Listener access. This is a sensitive permission that must be granted in system Settings.\n\nPrivacy Notice: StandBy Mode uses this access strictly to read media session playback controls and metadata (track title, artist, album artwork). StandBy Mode does not inspect, read, or store any messages, notifications, or personal data.",
+                    text = "StandBy Mode displays track information and playback controls from compatible media apps on your bedside clock.\n\nTo discover active playback, Android requires Notification Listener access. This is a sensitive permission that must be granted in system Settings.\n\nMedia uses playback controls and metadata such as track titles, artists and artwork. Notification counting requires a separate confirmation in the Notification count widget. It runs only while visible and unlocked. StandBy Mode never reads message text or saves notification records.",
                     color = StandByTextMuted,
                     fontSize = 13.sp,
                     fontFamily = FontFamily.SansSerif

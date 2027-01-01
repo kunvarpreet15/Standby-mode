@@ -88,6 +88,7 @@ internal fun DuoLayoutScreen(
     weatherUiState: WeatherUiState = WeatherUiState.Loading,
     panes: ActivePanes,
     visible: DuoWidgetPolicy.VisibleWidgets,
+    dashboardSettled: Boolean = false,
     onEditPane: (String) -> Unit = {},
     onPaneWidgetChanged: (String, String) -> Unit = { _, _ -> },
     onMediaPlayPause: () -> Unit,
@@ -142,7 +143,7 @@ internal fun DuoLayoutScreen(
                     accentColor = palette.accentColor,
                     isNightMode = preferences.isNightModeEnabled,
                     modifier = modifier
-                ) { widget ->
+                ) { widget, settled ->
                     key(widget.instanceId) {
                         DuoWidgetRenderer(
                             widget = widget,
@@ -155,6 +156,7 @@ internal fun DuoLayoutScreen(
                             weatherUiState = weatherUiState,
                             compact = compact,
                             isWidgetActive = visible.panesVisible && cell.selected?.instanceId == widget.instanceId &&
+                                (widget.widgetType != DuoWidgetType.NOTIFICATION_COUNT || (dashboardSettled && settled)) &&
                                 (widget.widgetType != DuoWidgetType.PHOTO_FRAME || panes.animatePhoto(cell.id)),
                             onMediaPlayPause = onMediaPlayPause,
                             onMediaPrevious = onMediaPrevious,
@@ -310,6 +312,9 @@ fun DuoWidgetRenderer(
                 modifier = modifier
             )
         }
+        WidgetCatalog.NOTIFICATION_COUNT -> NotificationCountWidget(
+            isWidgetActive, palette, onOpenMediaPermissionSettings
+        )
         WidgetCatalog.SYSTEM_DASHBOARD -> LiveDashboard(
             isWidgetActive, batteryState, widget.panelStyle, palette.accentColor,
             preferences.isNightModeEnabled, modifier

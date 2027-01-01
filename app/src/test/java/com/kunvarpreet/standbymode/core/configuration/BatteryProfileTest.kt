@@ -31,7 +31,7 @@ class BatteryProfileTest {
         appWidgetId = 23, customSettings = mapOf("other" to "untouched"))
 
     @Test fun catalogPreservesWireNamesAndPickerOrder() {
-        assertEquals(listOf("CLOCK", "BATTERY_STATUS", "MEDIA", "CALENDAR", "WEATHER", "PHOTO_FRAME", "SCHEDULE", "SYSTEM_DASHBOARD"),
+        assertEquals(listOf("CLOCK", "BATTERY_STATUS", "MEDIA", "CALENDAR", "WEATHER", "PHOTO_FRAME", "SCHEDULE", "SYSTEM_DASHBOARD", "NOTIFICATION_COUNT"),
             WidgetCatalog.entries.map { it.wireName })
         assertEquals(DuoWidgetType.entries.filterNot { it == DuoWidgetType.UNAVAILABLE },
             WidgetCatalog.entries.map { it.type })

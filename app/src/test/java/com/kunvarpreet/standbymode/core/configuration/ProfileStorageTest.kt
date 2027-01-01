@@ -66,6 +66,35 @@ class ProfileStorageTest {
         }
     }
 
+    @Test fun notificationWidgetPersistsOnlyPlacementAndPreservesOriginalPreferences() = runBlocking {
+        val widget = WidgetInstanceConfig(widgetType = DuoWidgetType.NOTIFICATION_COUNT)
+        lateinit var saved: Preferences
+        open(migrate = false) { store, repo ->
+            store.edit {
+                it[KEY_ACTIVE_PROFILE_JSON] = raw
+                it[charging] = true
+                it[night] = 1234
+                it[photos] = "[]"
+                it[onboarded] = true
+            }
+            assertNull(store.data.first()[v3])
+            repo.addWidgetToPane(left, widget, select = true)
+            saved = store.data.first()
+            assertEquals(raw, saved[KEY_ACTIVE_PROFILE_JSON])
+            assertEquals(true, saved[charging])
+            assertEquals(1234, saved[night])
+            assertEquals("[]", saved[photos])
+            assertEquals(true, saved[onboarded])
+        }
+        open { store, repo ->
+            val profile = repo.profileFlow.first()
+            assertEquals(widget, profile.panes.getValue(left).activeWidget)
+            assertEquals(base.panes[right], profile.panes[right])
+            assertEquals(saved[v3], store.data.first()[v3])
+            assertEquals(raw, store.data.first()[KEY_ACTIVE_PROFILE_JSON])
+        }
+    }
+
     @Test fun sixKeepsAllThreeLayoutsIndependentThroughRestartAndFallback() = runBlocking {
         val six = DisplayProfile.LAYOUT_SIX
         lateinit var savedQuad: DisplayProfile

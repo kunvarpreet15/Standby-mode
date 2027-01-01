@@ -125,17 +125,20 @@ internal fun PaneEditor(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     WidgetCatalog.entries.forEach { entry ->
-                        if (entry == WidgetCatalog.SYSTEM_DASHBOARD) {
-                            if (!WidgetCatalog.DASHBOARD_ENABLED || !allowExtended) return@forEach
+                        if (entry == WidgetCatalog.SYSTEM_DASHBOARD || entry == WidgetCatalog.NOTIFICATION_COUNT) {
+                            if (!allowExtended) return@forEach
+                            if (entry == WidgetCatalog.SYSTEM_DASHBOARD && !WidgetCatalog.DASHBOARD_ENABLED) return@forEach
                             if (!experimental) {
-                                TextButton(onClick = { experimental = true }) { Text("Show experimental widgets") }
+                                if (entry == WidgetCatalog.NOTIFICATION_COUNT) {
+                                    TextButton(onClick = { experimental = true }) { Text("Show experimental widgets") }
+                                }
                                 return@forEach
                             }
                         }
                         if (entry == WidgetCatalog.SCHEDULE) {
                             if (!WidgetCatalog.SCHEDULE_ENABLED) return@forEach
                             if (!allowExtended) {
-                                Text("Switch to the newer layout in Settings to add Schedule or System Dashboard.")
+                                Text("Switch to the newer layout in Settings to add Schedule, System Dashboard or Notification count.")
                                 return@forEach
                             }
                         }

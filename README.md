@@ -14,7 +14,7 @@ Open **StandBy Mode** and follow the setup screens. You can skip all optional pe
 
 | View | What to try |
 | --- | --- |
-| **Duo Layout** | Swipe up or down in either pane to switch widgets independently. Press and hold a pane to edit its stack. Choose from Clock, Battery, Media, Calendar, Schedule, Weather, and Photo Frame. |
+| **Duo Layout** | Swipe up or down in either pane to switch widgets independently. Press and hold a pane to edit its stack. Choose from Clock, Battery, Media, Calendar, Schedule, Weather, Photo Frame and optional experimental widgets. |
 | **Fullscreen Clock** | Tap the gear in the top-right corner to choose Bold Digital, Analog, or Retro Flip. Pick an accent color and switch between 12-hour and 24-hour time. |
 | **Photo Frame** | Select photos with Android’s photo picker for a full-screen slideshow. You can also add Photo Frame to a Duo pane. |
 
@@ -33,7 +33,11 @@ Duo, Quad and Six keep independent stacks, selections and styles. Choose **Dashb
 - **Schedule** is optional. Press and hold a Duo pane, choose **Add widget → Schedule**, then open **Schedule style** to choose Large Event, Compact Agenda or Timeline. It shares calendar access with Calendar and works even when Calendar is hidden. Older app versions show the layout saved before the first newer widget was added.
 - **System Dashboard** is experimental. Press and hold a Duo pane, then choose **Add widget → Show experimental widgets → System Dashboard**. Use **System Dashboard style** to preview Minimal, Rings or Grid. Small panes fall back to Minimal without changing the saved style. RAM and internal storage show the percentage used, and battery shows the charge remaining. Both panes share updates while visible.
 
-**Saved layouts after an upgrade** — Your current Duo layout stays in its original format. When you first use Quad, Six, Schedule or System Dashboard, the app keeps a separate copy for older versions. If an older version changes that copy, choose which layout to use or select **Decide later** to pause layout editing. Both copies remain available under **Settings → Switch saved layout**. Other app preferences stay shared.
+**Notification count** is experimental and off by default. Press and hold a pane in Duo, Quad or Six, then choose **Add widget → Show experimental widgets → Notification count**. Tap **Show count**. If Android needs notification access, grant it in Settings, return to the widget and tap **Show count** again. Choose **Show until hidden** to start counting. Media access alone never starts counting.
+
+The widget shows a total for active alerts, excluding StandBy Mode’s own notifications, media transport controls, ongoing notifications and group summaries. It checks the posting app, category and flags. It never reads message text or stores, logs or sends notification records. Tap **Hide** to stop. Leaving the widget, losing focus, locking the device or losing listener access ends the session. Only widget placement is saved. The screen saver never shows the count.
+
+**Saved layouts after an upgrade** — Your current Duo layout stays in its original format. When you first use Quad, Six, Schedule, System Dashboard or Notification count, the app keeps a separate copy for older versions. If an older version changes that copy, choose which layout to use or select **Decide later** to pause layout editing. Both copies remain available under **Settings → Switch saved layout**. Other app preferences stay shared.
 
 For a nightstand, try **Night Mode** for a red display against black. **Scheduled dimming** lowers brightness during the hours you choose. Tap the dimmed display to brighten it for 15 seconds.
 
@@ -56,6 +60,7 @@ For a nightstand, try **Night Mode** for a red display against black. **Schedule
 | Calendar and Schedule | Calendar read access for the month view and upcoming events. |
 | System Dashboard | Android grants `ACCESS_NETWORK_STATE` at install time to show the default connection type. No network names or identifiers are collected. Internal storage totals require no file access permission. |
 | Weather | Approximate location coordinates sent to [Open-Meteo](https://open-meteo.com/) to fetch the local forecast. |
+| Notification count | Uses the same Android listener as Media, with separate confirmation for each visible session. |
 | Media | Android notification access to find active media sessions and show playback controls. |
 | Photo Frame | Access to the individual photos you select in the system picker. |
 | Charging shortcut | Permission to post a notification when power connects. |

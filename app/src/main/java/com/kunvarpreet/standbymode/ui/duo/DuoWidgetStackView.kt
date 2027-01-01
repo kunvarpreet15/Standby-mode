@@ -46,7 +46,7 @@ fun DuoWidgetStackView(
     indicatorAlignment: Alignment = Alignment.CenterEnd,
     isPortrait: Boolean = false,
     editAlignment: Alignment = Alignment.BottomEnd,
-    content: @Composable (WidgetInstanceConfig) -> Unit
+    content: @Composable (WidgetInstanceConfig, Boolean) -> Unit
 ) {
     val edit = rememberUpdatedState(onEdit)
     val paneModifier = modifier.fillMaxSize().pointerInput(pane.paneId) {
@@ -91,7 +91,7 @@ fun DuoWidgetStackView(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                content(widgetType)
+                content(widgetType, pagerState.settledPage == pageIndex && !pagerState.isScrollInProgress)
             }
         }
 

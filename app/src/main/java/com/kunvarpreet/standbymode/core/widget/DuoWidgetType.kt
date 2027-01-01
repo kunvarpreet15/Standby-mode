@@ -40,6 +40,7 @@ enum class DuoWidgetType(
     ),
     SCHEDULE("schedule", "Schedule", "Schedule widget"),
     SYSTEM_DASHBOARD("system_dashboard", "System Dashboard", "System dashboard widget"),
+    NOTIFICATION_COUNT("notification_count", "Notification count", "Notification count widget"),
     UNAVAILABLE("unavailable", "Unavailable", "Unavailable widget");
 
     companion object {

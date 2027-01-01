@@ -1068,6 +1068,8 @@ internal fun FullscreenClockScreen(
                             weatherUiState = weatherUiState,
                             panes = panes,
                             visible = visible,
+                            dashboardSettled = pagerState.settledPage == DisplaySpace.DUO_LAYOUT.pageIndex &&
+                                !pagerState.isScrollInProgress,
                             onPaneWidgetChanged = onPaneWidgetChanged,
                             onEditPane = onEditPane,
                             onMediaPlayPause = onMediaPlayPause,
